@@ -150,6 +150,42 @@
   .gravity-callout { margin: 10px 0; padding: 10px 14px; border-left: 4px solid #1a73e8; background: var(--callout-bg); border-radius: 0 6px 6px 0; }
   blockquote.gravity-quote { margin: 10px 0; padding: 6px 14px; border-left: 3px solid #9aa0a6; color: #5f6368; font-style: italic; }
 
+
+  /* --- GRAVITY FEATURE 3: OFFLINE CODE-TO-DIAGRAM CSS --- */
+  .gravity-diagram-card {
+    margin: 14px 0;
+    padding: 12px;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    background: #ffffff;
+    overflow-x: auto;
+  }
+  .gravity-diagram-head {
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 700;
+    color: #1a73e8;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .gravity-mermaid-code {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    font-size: 11px;
+    color: #334155;
+  }
+  .gravity-mermaid-code pre {
+    background: #0f172a;
+    color: #e2e8f0;
+    padding: 8px 10px;
+    border-radius: 6px;
+    overflow-x: auto;
+    font-family: monospace;
+    font-size: 11px;
+  }
+
   @media print {
     body, #page-wrapper { background: #ffffff !important; padding: 0 !important; }
     #editor { box-shadow: none !important; border: none !important; max-width: 100% !important; }
@@ -158,6 +194,7 @@
 </style>
 <script src="gravity-latex.js"></script>
 <script src="gravity-autoformat.js"></script>
+<script src="gravity-diagram.js"></script>
 </head>
 <body>
   <div id="page-wrapper">
@@ -524,6 +561,14 @@
       scheduleSave();
       const totalStruct = st.headings + st.tables + st.codeBlocks + st.lists + st.callouts;
       notifyBridge('onSmartToolResult', `Magic Clean done: ${totalStruct} structure(s) formatted, ${eq} LaTeX equation(s) converted`);
+    },
+    insertCodeDiagram(code, langHint, includeMermaid) {
+      if (!window.GravityDiagram || !code.trim()) return;
+      const res = window.GravityDiagram.buildDiagramBlock(code, langHint, !!includeMermaid);
+      editor.focus();
+      document.execCommand('insertHTML', false, res.html);
+      scheduleSave();
+      notifyBridge('onSmartToolResult', `Diagram generated: ${res.lang} (${res.nodeCount} nodes)`);
     }
   };
 })();
