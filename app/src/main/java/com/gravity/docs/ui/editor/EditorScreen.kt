@@ -93,6 +93,8 @@ fun EditorScreen(
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.firstOrNull()
 
     var showFormatSheet by remember { mutableStateOf(false) }
+    var showSmartSheet by remember { mutableStateOf(false) }
+    var latexEditDialogState by remember { mutableStateOf<LatexEditRequest?>(null) }
     var showInsertSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
     var showOutlineSheet by remember { mutableStateOf(false) }
@@ -158,6 +160,7 @@ fun EditorScreen(
                     onOpenFormat = { showFormatSheet = true },
                     onOpenInsert = { showInsertSheet = true },
                     onOpenComments = { showCommentsSheet = true },
+                    onOpenSmartTools = { showSmartSheet = true },
                     onShareExport = { showExportDialog = true },
                     onOpenMore = { showMoreSheet = true }
                 )
@@ -259,7 +262,9 @@ fun EditorScreen(
                             onStatsChangedCallback = viewModel::updateStats,
                             onOutlineReadyCallback = viewModel::updateOutline,
                             onFindResultsCallback = viewModel::updateFindState,
-                            onAtTriggerCallback = viewModel::triggerAtMenu
+                            onAtTriggerCallback = viewModel::triggerAtMenu,
+                            onSmartToolResultCallback = { msg -> viewModel.postSmartMessage(msg) },
+                            onEditLatexRequestedCallback = { req -> latexEditDialogState = req }
                         )
                         addJavascriptInterface(bridge, "GravityBridge")
                         webViewClient = object : WebViewClient() {
@@ -277,6 +282,41 @@ fun EditorScreen(
     }
 
     // --- SHEETS & DIALOGS ---
+
+    if (showSmartSheet) {
+        GravitySmartSheet(
+            onConvertAllLatex = {
+                viewModel.createManualSnapshot("Before LaTeX Convert")
+                viewModel.controller.convertAllLatex()
+            },
+            onAutoFormat = {
+                viewModel.createManualSnapshot("Before Auto-Format")
+                viewModel.controller.autoFormatDocument()
+            },
+            onMagicBoth = {
+                viewModel.createManualSnapshot("Before Magic Clean")
+                viewModel.controller.magicCleanAndLatex()
+            },
+            onOpenInsertLatex = {
+                latexEditDialogState = LatexEditRequest()
+            },
+            onRevertLatex = {
+                viewModel.controller.revertAllLatex()
+            },
+            onDismiss = { showSmartSheet = false }
+        )
+    }
+
+    latexEditDialogState?.let { req ->
+        LatexEquationDialog(
+            initial = req,
+            onSave = { id, latex, display ->
+                viewModel.controller.insertOrUpdateLatex(id, latex, display)
+            },
+            onDismiss = { latexEditDialogState = null }
+        )
+    }
+
     if (showFormatSheet) {
         FormatBottomSheet(
             selectionState = selectionState,
