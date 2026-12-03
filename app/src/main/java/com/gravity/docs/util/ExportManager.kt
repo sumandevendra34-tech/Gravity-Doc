@@ -82,7 +82,7 @@ object ExportManager {
     private fun buildCombinedHtml(doc: DocumentEntity, tabs: List<DocumentTabEntity>): String {
         val bodySections = tabs.joinToString("\n<hr/>\n") { tab ->
             val header = if (tabs.size > 1) "<h1>${escapeXml(tab.title)}</h1>\n" else ""
-            header + tab.contentHtml
+            header + stripEditorUiChrome(tab.contentHtml)
         }
         return """
             <!DOCTYPE html>
@@ -123,7 +123,7 @@ object ExportManager {
         val sb = StringBuilder("# $title\n\n")
         tabs.forEach { tab ->
             if (tabs.size > 1) sb.append("## ${tab.title}\n\n")
-            val md = tab.contentHtml
+            val md = stripEditorUiChrome(tab.contentHtml)
                 .replace(Regex("<h1[^>]*>(.*?)</h1>", RegexOption.IGNORE_CASE), "\n# $1\n")
                 .replace(Regex("<h2[^>]*>(.*?)</h2>", RegexOption.IGNORE_CASE), "\n## $1\n")
                 .replace(Regex("<h3[^>]*>(.*?)</h3>", RegexOption.IGNORE_CASE), "\n### $1\n")
@@ -175,6 +175,13 @@ object ExportManager {
             zip.write(documentXml.toByteArray(Charsets.UTF_8))
             zip.closeEntry()
         }
+    }
+
+    private fun stripEditorUiChrome(html: String): String {
+        return html.replace(
+            Regex("<span[^>]*class=\"gravity-code-diag-btn\"[^>]*>.*?</span>", RegexOption.IGNORE_CASE),
+            ""
+        )
     }
 
     private fun escapeXml(input: String): String {
