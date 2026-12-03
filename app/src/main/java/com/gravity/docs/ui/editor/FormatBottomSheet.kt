@@ -3,12 +3,12 @@ package com.gravity.docs.ui.editor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,18 +25,22 @@ import androidx.compose.material.icons.automirrored.filled.FormatIndentDecrease
 import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
 import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.FormatAlignJustify
-import androidx.compose.material.icons.filled.FormatBold
 import androidx.compose.material.icons.filled.FormatClear
-import androidx.compose.material.icons.filled.FormatItalic
 import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.FormatStrikethrough
-import androidx.compose.material.icons.filled.FormatUnderlined
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -44,32 +48,30 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-private val TextColorPalette = listOf(
-    "#000000", "#434343", "#1A73E8", "#D93025", "#188038",
-    "#F9AB00", "#9334E6", "#E37400", "#00897B", "#FFFFFF"
-)
-
-private val HighlightPalette = listOf(
-    "transparent", "#FEF08A", "#BBF7D0", "#BFDBFE", "#FBCFE8", "#FED7AA", "#E9D5FF"
-)
-
-private val FontFamilies = listOf(
-    "Arial", "Roboto", "Georgia", "Times New Roman", "Courier New", "Verdana", "Trebuchet MS"
+val GoogleDocsFonts = listOf(
+    "Amatic SC", "Arial", "Caveat", "Comfortaa", "Comic Sans MS",
+    "Courier", "Courier New", "EB Garamond", "Georgia", "Pacifico",
+    "Playfair Display", "Roboto", "Spectral", "Times New Roman",
+    "Trebuchet MS", "Verdana"
 )
 
 private val BlockStyles = listOf(
@@ -95,316 +97,400 @@ fun FormatBottomSheet(
     onChangeLineSpacing: (Float) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val tabTitles = buildList {
-        add("Text")
-        add("Paragraph")
-        if (selectionState.inTable) add("Table")
-        if (selectionState.onImage) add("Image")
-    }
-    var selectedTab by remember(tabTitles.size) { mutableIntStateOf(0) }
-
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
+        GoogleDocsFormatPanelBody(
+            selectionState = selectionState,
+            fontSizePt = fontSizePt,
+            lineSpacing = lineSpacing,
+            controller = controller,
+            onChangeFontSize = onChangeFontSize,
+            onChangeLineSpacing = onChangeLineSpacing,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+@Composable
+fun DockedRightFormatPanel(
+    selectionState: EditorSelectionState,
+    fontSizePt: Int,
+    lineSpacing: Float,
+    controller: EditorController,
+    onChangeFontSize: (Int) -> Unit,
+    onChangeLineSpacing: (Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .width(310.dp)
+            .fillMaxHeight()
+            .padding(top = 6.dp, bottom = 12.dp, end = 12.dp)
+    ) {
+        GoogleDocsFormatPanelBody(
+            selectionState = selectionState,
+            fontSizePt = fontSizePt,
+            lineSpacing = lineSpacing,
+            controller = controller,
+            onChangeFontSize = onChangeFontSize,
+            onChangeLineSpacing = onChangeLineSpacing,
+            onDismiss = onDismiss
+        )
+    }
+}
+
+@Composable
+private fun GoogleDocsFormatPanelBody(
+    selectionState: EditorSelectionState,
+    fontSizePt: Int,
+    lineSpacing: Float,
+    controller: EditorController,
+    onChangeFontSize: (Int) -> Unit,
+    onChangeLineSpacing: (Float) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var showStyleMenu by remember { mutableStateOf(false) }
+    var showFontMenu by remember { mutableStateOf(false) }
+    var showBulletGrid by remember { mutableStateOf(false) }
+    var showNumberGrid by remember { mutableStateOf(false) }
+    var showTextColorDialog by remember { mutableStateOf(false) }
+    var showHighlightDialog by remember { mutableStateOf(false) }
+    var selectedFont by remember { mutableStateOf("Arial") }
+    var selectedTextColor by remember { mutableStateOf("#000000") }
+    var selectedHighlight by remember { mutableStateOf("transparent") }
+    var pageBreakBefore by remember { mutableStateOf(false) }
+    var columnCount by remember { mutableIntStateOf(1) }
+    var lineBetweenCols by remember { mutableStateOf(false) }
+
+    val currentStyleLabel = BlockStyles.firstOrNull { it.first == selectionState.blockTag }?.second ?: "Normal text"
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // Header: Format + Close X
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 24.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            TabRow(selectedTabIndex = selectedTab.coerceIn(0, tabTitles.lastIndex)) {
-                tabTitles.forEachIndexed { idx, title ->
-                    Tab(
-                        selected = selectedTab == idx,
-                        onClick = { selectedTab = idx },
-                        text = { Text(title, fontWeight = FontWeight.SemiBold) }
+            Text("Format", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
+            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("Text", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+            // Style Pill Dropdown (with live Heading size previews like 1000010006.jpg)
+            Box {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth().height(46.dp).clickable { showStyleMenu = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(currentStyleLabel, style = MaterialTheme.typography.bodyLarge)
+                        Icon(Icons.Default.ArrowDropDown, null)
+                    }
+                }
+                DropdownMenu(expanded = showStyleMenu, onDismissRequest = { showStyleMenu = false }) {
+                    BlockStyles.forEach { (tag, label) ->
+                        val previewSize = when (tag) {
+                            "title" -> 22.sp; "h1" -> 19.sp; "h2" -> 17.sp; "h3" -> 15.sp; else -> 14.sp
+                        }
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    label,
+                                    fontSize = previewSize,
+                                    fontWeight = if (tag.startsWith("h") || tag == "title") FontWeight.SemiBold else FontWeight.Normal,
+                                    fontStyle = if (tag == "h6") FontStyle.Italic else FontStyle.Normal
+                                )
+                            },
+                            trailingIcon = {
+                                if (selectionState.blockTag == tag) Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp))
+                            },
+                            onClick = { controller.applyStyle(tag); showStyleMenu = false }
+                        )
+                    }
+                }
+            }
+
+            // Font Pill + Size Stepper (- 11 +)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth().height(44.dp).clickable { showFontMenu = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(selectedFont, maxLines = 1, style = MaterialTheme.typography.bodyMedium)
+                            Icon(Icons.Default.ArrowDropDown, null)
+                        }
+                    }
+                    DropdownMenu(expanded = showFontMenu, onDismissRequest = { showFontMenu = false }) {
+                        GoogleDocsFonts.forEach { font ->
+                            DropdownMenuItem(
+                                text = { Text(font) },
+                                trailingIcon = { if (font == selectedFont) Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) },
+                                onClick = { selectedFont = font; controller.setFontFamily(font); showFontMenu = false }
+                            )
+                        }
+                    }
+                }
+                IconButton(onClick = { onChangeFontSize(-1) }) { Icon(Icons.Default.Remove, "Smaller") }
+                Text("$fontSizePt", fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = { onChangeFontSize(1) }) { Icon(Icons.Default.Add, "Larger") }
+            }
+
+            // B I U S x² x₂ Row
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FormatChipBtn("B", selectionState.bold) { controller.exec("bold") }
+                FormatChipBtn("I", selectionState.italic) { controller.exec("italic") }
+                FormatChipBtn("U", selectionState.underline) { controller.exec("underline") }
+                FormatChipBtn("S̶", selectionState.strikethrough) { controller.exec("strikeThrough") }
+                FormatChipBtn("x²", selectionState.superscript) { controller.exec("superscript") }
+                FormatChipBtn("x₂", selectionState.subscript) { controller.exec("subscript") }
+            }
+
+            // Text & Highlight Color Pills (exact Google Docs 1000009994.jpg)
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.weight(1f).height(42.dp).clickable { showTextColorDialog = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Text", style = MaterialTheme.typography.labelLarge)
+                        Box(
+                            Modifier
+                                .size(width = 28.dp, height = 20.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(android.graphics.Color.parseColor(selectedTextColor)))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
+                        )
+                    }
+                }
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.weight(1f).height(42.dp).clickable { showHighlightDialog = true }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Highlight", style = MaterialTheme.typography.labelLarge)
+                        val hiColor = if (selectedHighlight == "transparent") Color.Transparent else Color(android.graphics.Color.parseColor(selectedHighlight))
+                        Box(
+                            Modifier
+                                .size(width = 28.dp, height = 20.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(hiColor)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
+                        )
+                    }
+                }
+            }
+
+            // Alignment + Indent Row
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                IconButton(onClick = { controller.exec("justifyLeft") }) { Icon(Icons.AutoMirrored.Filled.FormatAlignLeft, "Left") }
+                IconButton(onClick = { controller.exec("justifyCenter") }) { Icon(Icons.Default.FormatAlignCenter, "Center") }
+                IconButton(onClick = { controller.exec("justifyRight") }) { Icon(Icons.AutoMirrored.Filled.FormatAlignRight, "Right") }
+                IconButton(onClick = { controller.exec("justifyFull") }) { Icon(Icons.Default.FormatAlignJustify, "Justify") }
+                IconButton(onClick = { controller.exec("outdent") }) { Icon(Icons.AutoMirrored.Filled.FormatIndentDecrease, "Outdent") }
+                IconButton(onClick = { controller.exec("indent") }) { Icon(Icons.AutoMirrored.Filled.FormatIndentIncrease, "Indent") }
+            }
+
+            // Checklist + Bullet 3x2 Grid + Number 3x2 Grid
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { controller.insertChecklist() }) { Icon(Icons.Default.CheckBox, "Checklist") }
+                Box {
+                    OutlinedButton(onClick = { showBulletGrid = true }) {
+                        Icon(Icons.AutoMirrored.Filled.FormatListBulleted, null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(16.dp))
+                    }
+                    DropdownMenu(expanded = showBulletGrid, onDismissRequest = { showBulletGrid = false }) {
+                        listOf("disc" to "• Disc bullets", "circle" to "◦ Circle bullets", "square" to "▪ Square bullets").forEach { (t, lbl) ->
+                            DropdownMenuItem(text = { Text(lbl) }, onClick = { controller.setListStyle(false, t); showBulletGrid = false })
+                        }
+                    }
+                }
+                Box {
+                    OutlinedButton(onClick = { showNumberGrid = true }) {
+                        Icon(Icons.Default.FormatListNumbered, null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.ArrowDropDown, null, modifier = Modifier.size(16.dp))
+                    }
+                    DropdownMenu(expanded = showNumberGrid, onDismissRequest = { showNumberGrid = false }) {
+                        listOf("decimal" to "1. 2. 3.", "lower-alpha" to "a. b. c.", "upper-alpha" to "A. B. C.", "lower-roman" to "i. ii. iii.", "upper-roman" to "I. II. III.", "decimal-leading-zero" to "01. 02. 03.").forEach { (t, lbl) ->
+                            DropdownMenuItem(text = { Text(lbl) }, onClick = { controller.setListStyle(true, t); showNumberGrid = false })
+                        }
+                    }
+                }
+            }
+
+            // Line Spacing
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Line spacing", style = MaterialTheme.typography.bodyMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = { onChangeLineSpacing(-0.15f) }) { Icon(Icons.Default.Remove, "Decrease") }
+                    Text(String.format(java.util.Locale.US, "%.2f", lineSpacing), fontWeight = FontWeight.SemiBold)
+                    IconButton(onClick = { onChangeLineSpacing(0.15f) }) { Icon(Icons.Default.Add, "Increase") }
+                }
+            }
+
+            // Add page break before
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Add page break before", style = MaterialTheme.typography.bodyMedium)
+                Switch(checked = pageBreakBefore, onCheckedChange = {
+                    pageBreakBefore = it; controller.togglePageBreakBefore()
+                })
+            }
+
+            // Multi-Column Layout (1 / 2 / 3 Columns + Line between columns — 1000009994.jpg)
+            Text("Columns", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(1 to "1 Col", 2 to "2 Cols", 3 to "3 Cols").forEach { (cnt, lbl) ->
+                    FilterChip(
+                        selected = columnCount == cnt,
+                        onClick = { columnCount = cnt; controller.setColumns(cnt, lineBetweenCols) },
+                        label = { Text(lbl) }
                     )
                 }
             }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                when (tabTitles.getOrNull(selectedTab)) {
-                    "Text" -> TextFormatContent(selectionState, fontSizePt, controller, onChangeFontSize)
-                    "Paragraph" -> ParagraphFormatContent(selectionState, lineSpacing, controller, onChangeLineSpacing)
-                    "Table" -> TableFormatContent(controller)
-                    "Image" -> ImageFormatContent(controller, onDismiss)
+            if (columnCount > 1) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Line between columns", style = MaterialTheme.typography.bodyMedium)
+                    Switch(checked = lineBetweenCols, onCheckedChange = {
+                        lineBetweenCols = it; controller.setColumns(columnCount, it)
+                    })
                 }
             }
+
+            // Contextual Table Controls if cursor is in table
+            if (selectionState.inTable) {
+                HorizontalDivider()
+                Text("Table Controls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { controller.insertRowRelative(-1) }, modifier = Modifier.weight(1f)) { Text("+Row ↑") }
+                    OutlinedButton(onClick = { controller.insertRowRelative(1) }, modifier = Modifier.weight(1f)) { Text("+Row ↓") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { controller.insertColRelative(-1) }, modifier = Modifier.weight(1f)) { Text("+Col ←") }
+                    OutlinedButton(onClick = { controller.insertColRelative(1) }, modifier = Modifier.weight(1f)) { Text("+Col →") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { controller.mergeCellRight() }, modifier = Modifier.weight(1f)) { Text("Merge →") }
+                    OutlinedButton(onClick = { controller.unmergeCell() }, modifier = Modifier.weight(1f)) { Text("Unmerge") }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { controller.deleteTableRow() }, modifier = Modifier.weight(1f)) { Text("Del Row") }
+                    OutlinedButton(onClick = { controller.deleteTableCol() }, modifier = Modifier.weight(1f)) { Text("Del Col") }
+                }
+                OutlinedButton(onClick = { controller.deleteTable() }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Delete table", color = MaterialTheme.colorScheme.error)
+                }
+            }
+
+            // Contextual Image Controls if an image is selected
+            if (selectionState.onImage) {
+                HorizontalDivider()
+                Text("Image Controls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(40, 65, 85, 100).forEach { pct ->
+                        FilterChip(selected = false, onClick = { controller.styleImage("", 0, "solid", pct) }, label = { Text("$pct%") })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick = { controller.resetImage() }, modifier = Modifier.weight(1f)) { Text("Reset") }
+                    OutlinedButton(onClick = { controller.deleteImage(); onDismiss() }, modifier = Modifier.weight(1f)) {
+                        Text("Delete", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(4.dp))
         }
+
+        // Sticky Bottom Clear Formatting Pill (exact 1000010006.jpg)
+        HorizontalDivider()
+        FilledTonalButton(
+            onClick = { controller.exec("removeFormat") },
+            shape = RoundedCornerShape(24.dp),
+            colors = ButtonDefaults.filledTonalButtonColors(),
+            modifier = Modifier.fillMaxWidth().padding(14.dp)
+        ) {
+            Icon(Icons.Default.FormatClear, null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Clear formatting")
+        }
+    }
+
+    if (showTextColorDialog) {
+        AlertDialog(
+            onDismissRequest = { showTextColorDialog = false },
+            title = { Text("Text colour") },
+            text = {
+                GoogleDocsColorGridPicker(selectedHex = selectedTextColor, allowNone = false) { hex ->
+                    selectedTextColor = hex
+                    controller.exec("foreColor", hex)
+                    showTextColorDialog = false
+                }
+            },
+            confirmButton = { TextButton(onClick = { showTextColorDialog = false }) { Text("Close") } }
+        )
+    }
+
+    if (showHighlightDialog) {
+        AlertDialog(
+            onDismissRequest = { showHighlightDialog = false },
+            title = { Text("Highlight colour") },
+            text = {
+                GoogleDocsColorGridPicker(selectedHex = selectedHighlight, allowNone = true) { hex ->
+                    selectedHighlight = hex
+                    controller.exec("hiliteColor", hex)
+                    showHighlightDialog = false
+                }
+            },
+            confirmButton = { TextButton(onClick = { showHighlightDialog = false }) { Text("Close") } }
+        )
     }
 }
 
 @Composable
-private fun TextFormatContent(
-    state: EditorSelectionState,
-    fontSizePt: Int,
-    controller: EditorController,
-    onChangeFontSize: (Int) -> Unit
-) {
-    // Row 1: B I U S x² x₂ Clear
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        FormatChipButton("B", state.bold) { controller.exec("bold") }
-        FormatChipButton("I", state.italic) { controller.exec("italic") }
-        FormatChipButton("U", state.underline) { controller.exec("underline") }
-        FormatChipButton("S̶", state.strikethrough) { controller.exec("strikeThrough") }
-        FormatChipButton("x²", state.superscript) { controller.exec("superscript") }
-        FormatChipButton("x₂", state.subscript) { controller.exec("subscript") }
-        IconButton(onClick = { controller.exec("removeFormat") }) {
-            Icon(Icons.Default.FormatClear, contentDescription = "Clear formatting")
-        }
-    }
-
-    HorizontalDivider()
-
-    // Style Picker
-    Text("Style", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        BlockStyles.forEach { (tag, label) ->
-            FilterChip(
-                selected = state.blockTag == tag,
-                onClick = { controller.applyStyle(tag) },
-                label = { Text(label) }
-            )
-        }
-    }
-
-    // Font Picker
-    Text("Font", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        FontFamilies.forEach { font ->
-            FilterChip(
-                selected = false,
-                onClick = { controller.setFontFamily(font) },
-                label = { Text(font) }
-            )
-        }
-    }
-
-    // Font Size Stepper
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Size", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onChangeFontSize(-1) }) { Icon(Icons.Default.Remove, "Decrease size") }
-            Text("$fontSizePt pt", fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
-            IconButton(onClick = { onChangeFontSize(1) }) { Icon(Icons.Default.Add, "Increase size") }
-        }
-    }
-
-    // Text Color Swatches
-    Text("Text color", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        TextColorPalette.forEach { hex ->
-            ColorDot(hex = hex) { controller.exec("foreColor", hex) }
-        }
-    }
-
-    // Highlight Color Swatches
-    Text("Highlight color", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        HighlightPalette.forEach { hex ->
-            ColorDot(hex = hex) { controller.exec("hiliteColor", hex) }
-        }
-    }
-}
-
-@Composable
-private fun ParagraphFormatContent(
-    state: EditorSelectionState,
-    lineSpacing: Float,
-    controller: EditorController,
-    onChangeLineSpacing: (Float) -> Unit
-) {
-    Text("Alignment", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        IconButton(onClick = { controller.exec("justifyLeft") }) { Icon(Icons.AutoMirrored.Filled.FormatAlignLeft, "Left") }
-        IconButton(onClick = { controller.exec("justifyCenter") }) { Icon(Icons.Default.FormatAlignCenter, "Center") }
-        IconButton(onClick = { controller.exec("justifyRight") }) { Icon(Icons.AutoMirrored.Filled.FormatAlignRight, "Right") }
-        IconButton(onClick = { controller.exec("justifyFull") }) { Icon(Icons.Default.FormatAlignJustify, "Justify") }
-    }
-
-    HorizontalDivider()
-
-    Text("Lists & Indent", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        IconButton(onClick = { controller.exec("insertUnorderedList") }) {
-            Icon(Icons.AutoMirrored.Filled.FormatListBulleted, "Bulleted list")
-        }
-        IconButton(onClick = { controller.exec("insertOrderedList") }) {
-            Icon(Icons.Default.FormatListNumbered, "Numbered list")
-        }
-        IconButton(onClick = { controller.insertChecklist() }) {
-            Icon(Icons.Default.CheckBox, "Checklist")
-        }
-        IconButton(onClick = { controller.exec("outdent") }) {
-            Icon(Icons.AutoMirrored.Filled.FormatIndentDecrease, "Decrease indent")
-        }
-        IconButton(onClick = { controller.exec("indent") }) {
-            Icon(Icons.AutoMirrored.Filled.FormatIndentIncrease, "Increase indent")
-        }
-    }
-
-    HorizontalDivider()
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Line spacing", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { onChangeLineSpacing(-0.15f) }) { Icon(Icons.Default.Remove, "Decrease spacing") }
-            Text(String.format(java.util.Locale.US, "%.2f", lineSpacing), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
-            IconButton(onClick = { onChangeLineSpacing(0.15f) }) { Icon(Icons.Default.Add, "Increase spacing") }
-        }
-    }
-
-    OutlinedButton(
-        onClick = { controller.togglePageBreakBefore() },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Text("Toggle 'Add page break before'")
-    }
-}
-
-@Composable
-private fun TableFormatContent(controller: EditorController) {
-    Text("Rows & Columns", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { controller.insertRowRelative(-1) }, modifier = Modifier.weight(1f)) { Text("+ Row Above") }
-        OutlinedButton(onClick = { controller.insertRowRelative(1) }, modifier = Modifier.weight(1f)) { Text("+ Row Below") }
-    }
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { controller.insertColRelative(-1) }, modifier = Modifier.weight(1f)) { Text("+ Col Left") }
-        OutlinedButton(onClick = { controller.insertColRelative(1) }, modifier = Modifier.weight(1f)) { Text("+ Col Right") }
-    }
-
-    HorizontalDivider()
-    Text("Merge & Unmerge Cells", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        OutlinedButton(onClick = { controller.mergeCellRight() }, modifier = Modifier.weight(1f)) { Text("Merge →") }
-        OutlinedButton(onClick = { controller.mergeCellDown() }, modifier = Modifier.weight(1f)) { Text("Merge ↓") }
-        OutlinedButton(onClick = { controller.unmergeCell() }, modifier = Modifier.weight(1f)) { Text("Unmerge") }
-    }
-
-    HorizontalDivider()
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Minimum row height", style = MaterialTheme.typography.labelLarge)
-        Row {
-            IconButton(onClick = { controller.adjustRowHeight(-10) }) { Icon(Icons.Default.Remove, "Shorter") }
-            IconButton(onClick = { controller.adjustRowHeight(10) }) { Icon(Icons.Default.Add, "Taller") }
-        }
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("Column width", style = MaterialTheme.typography.labelLarge)
-        Row {
-            IconButton(onClick = { controller.adjustColWidth(-18) }) { Icon(Icons.Default.Remove, "Narrower") }
-            IconButton(onClick = { controller.adjustColWidth(18) }) { Icon(Icons.Default.Add, "Wider") }
-        }
-    }
-    OutlinedButton(onClick = { controller.distributeColumns() }, modifier = Modifier.fillMaxWidth()) {
-        Text("Distribute columns evenly")
-    }
-
-    HorizontalDivider()
-    Text("Cell background color", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        listOf("transparent", "#EFF6FF", "#DCFCE7", "#FEF9C3", "#FEE2E2", "#F3E8FF", "#F1F5F9").forEach { hex ->
-            ColorDot(hex = hex) { controller.setCellBgColor(hex) }
-        }
-    }
-
-    Text("Table border", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = false, onClick = { controller.setTableBorder("#9AA0A6", 0) }, label = { Text("No border") })
-        FilterChip(selected = false, onClick = { controller.setTableBorder("#9AA0A6", 1) }, label = { Text("1px Grey") })
-        FilterChip(selected = false, onClick = { controller.setTableBorder("#1A73E8", 2) }, label = { Text("2px Blue") })
-        FilterChip(selected = false, onClick = { controller.setTableBorder("#0F172A", 2) }, label = { Text("2px Dark") })
-    }
-
-    HorizontalDivider()
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { controller.deleteTableRow() }, modifier = Modifier.weight(1f)) { Text("Delete row") }
-        OutlinedButton(onClick = { controller.deleteTableCol() }, modifier = Modifier.weight(1f)) { Text("Delete col") }
-    }
-    OutlinedButton(
-        onClick = { controller.deleteTable() },
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error)
-        Spacer(Modifier.width(6.dp))
-        Text("Delete table", color = MaterialTheme.colorScheme.error)
-    }
-}
-
-@Composable
-private fun ImageFormatContent(controller: EditorController, onDismiss: () -> Unit) {
-    Text("Image Width", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(40, 65, 85, 100).forEach { pct ->
-            FilterChip(selected = false, onClick = { controller.styleImage("", 0, "solid", pct) }, label = { Text("$pct%") })
-        }
-    }
-
-    Text("Border Color & Weight", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf("#000000", "#1A73E8", "#D93025", "#188038", "#5F6368").forEach { hex ->
-            ColorDot(hex = hex) { controller.styleImage(hex, 2, "solid", 0) }
-        }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilterChip(selected = false, onClick = { controller.styleImage("#1A73E8", 2, "solid", 0) }, label = { Text("Solid") })
-        FilterChip(selected = false, onClick = { controller.styleImage("#1A73E8", 2, "dashed", 0) }, label = { Text("Dashed") })
-        FilterChip(selected = false, onClick = { controller.styleImage("#1A73E8", 2, "dotted", 0) }, label = { Text("Dotted") })
-    }
-
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { controller.resetImage() }, modifier = Modifier.weight(1f)) { Text("Reset image") }
-        OutlinedButton(onClick = { controller.deleteImage(); onDismiss() }, modifier = Modifier.weight(1f)) {
-            Text("Delete", color = MaterialTheme.colorScheme.error)
-        }
-    }
-}
-
-@Composable
-private fun FormatChipButton(label: String, active: Boolean, onClick: () -> Unit) {
+private fun FormatChipBtn(label: String, active: Boolean, onClick: () -> Unit) {
     Box(
         modifier = Modifier
-            .size(38.dp)
-            .clip(RoundedCornerShape(8.dp))
+            .size(36.dp)
+            .clip(CircleShape)
             .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
@@ -414,27 +500,5 @@ private fun FormatChipButton(label: String, active: Boolean, onClick: () -> Unit
             fontWeight = FontWeight.Bold,
             color = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
         )
-    }
-}
-
-@Composable
-private fun ColorDot(hex: String, onClick: () -> Unit) {
-    val parsedColor = if (hex == "transparent") {
-        Color.Transparent
-    } else {
-        Color(android.graphics.Color.parseColor(hex))
-    }
-    Box(
-        modifier = Modifier
-            .size(32.dp)
-            .clip(CircleShape)
-            .background(parsedColor)
-            .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        if (hex == "transparent") {
-            Text("∅", style = MaterialTheme.typography.labelMedium)
-        }
     }
 }
