@@ -35,9 +35,6 @@ interface DocumentDao {
     suspend fun getDocumentById(id: String): DocumentEntity?
 
 
-    @Query("SELECT DISTINCT d.* FROM documents d INNER JOIN document_tabs t ON d.id = t.documentId WHERE d.isTrashed = 0 AND d.id != :docId AND t.contentHtml LIKE '%gravity://doc/' || :docId || '%'")
-    fun observeBacklinks(docId: String): Flow<List<DocumentEntity>>
-
     @Query("SELECT * FROM documents WHERE id = :id LIMIT 1")
     fun observeDocumentById(id: String): Flow<DocumentEntity?>
 
