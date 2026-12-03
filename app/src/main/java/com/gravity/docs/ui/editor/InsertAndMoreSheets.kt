@@ -22,8 +22,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.automirrored.filled.ReplyBox
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Delete
@@ -78,6 +84,7 @@ import com.gravity.docs.data.local.entity.DocumentEntity
 import com.gravity.docs.data.local.entity.VersionSnapshotEntity
 import java.text.SimpleDateFormat
 import java.util.Date
+import org.json.JSONArray
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -87,6 +94,7 @@ fun InsertBottomSheet(
     onInsertLink: () -> Unit,
     onInsertComment: () -> Unit,
     onInsertImageFromPhotos: () -> Unit,
+    onInsertImageFromCamera: () -> Unit,
     onInsertTable: () -> Unit,
     onInsertHorizontalLine: () -> Unit,
     onInsertPageBreak: () -> Unit,
@@ -106,6 +114,7 @@ fun InsertBottomSheet(
             ListItem(headlineContent = { Text("Link") }, leadingContent = { Icon(Icons.Default.Link, null) }, modifier = Modifier.clickable { onDismiss(); onInsertLink() })
             ListItem(headlineContent = { Text("Comment") }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Comment, null) }, modifier = Modifier.clickable { onDismiss(); onInsertComment() })
             ListItem(headlineContent = { Text("Image (From photos)") }, leadingContent = { Icon(Icons.Default.Image, null) }, modifier = Modifier.clickable { onDismiss(); onInsertImageFromPhotos() })
+            ListItem(headlineContent = { Text("Image (From camera)") }, leadingContent = { Icon(Icons.Default.CameraAlt, null) }, modifier = Modifier.clickable { onDismiss(); onInsertImageFromCamera() })
             ListItem(headlineContent = { Text("Table") }, leadingContent = { Icon(Icons.Default.TableChart, null) }, modifier = Modifier.clickable { onDismiss(); onInsertTable() })
             ListItem(headlineContent = { Text("Horizontal line") }, leadingContent = { Icon(Icons.Default.HorizontalRule, null) }, modifier = Modifier.clickable { onDismiss(); onInsertHorizontalLine() })
             if (!isPageless) {
@@ -283,12 +292,18 @@ fun PageSetupDialog(
 fun CommentsBottomSheet(
     comments: List<CommentEntity>,
     onAddComment: (String, Boolean) -> Unit,
+    onReplyComment: (CommentEntity, String) -> Unit,
+    onEditComment: (CommentEntity, String) -> Unit,
     onToggleResolve: (CommentEntity) -> Unit,
     onDeleteComment: (CommentEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
     var draft by remember { mutableStateOf("") }
     var isAction by remember { mutableStateOf(false) }
+    var replyTarget by remember { mutableStateOf<CommentEntity?>(null) }
+    var replyDraft by remember { mutableStateOf("") }
+    var editTarget by remember { mutableStateOf<CommentEntity?>(null) }
+    var editDraft by remember { mutableStateOf("") }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp)) {
@@ -319,37 +334,86 @@ fun CommentsBottomSheet(
                 ) { Text("Post") }
             }
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-            LazyColumn(modifier = Modifier.height(260.dp)) {
+            LazyColumn(modifier = Modifier.height(280.dp)) {
                 items(comments, key = { it.id }) { c ->
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = c.content,
-                                fontWeight = if (c.isResolved) FontWeight.Normal else FontWeight.Medium
-                            )
-                        },
-                        supportingContent = {
-                            val meta = buildString {
-                                if (c.quotedText.isNotBlank()) append("\"${c.quotedText}\" • ")
-                                if (c.isActionItem) append("[Action] ")
-                                append(if (c.isResolved) "Resolved" else "Open")
-                            }
-                            Text(meta)
-                        },
-                        trailingContent = {
-                            Row {
-                                IconButton(onClick = { onToggleResolve(c) }) {
-                                    Icon(Icons.Default.Check, contentDescription = "Resolve")
+                    val replies = remember(c.repliesJson) {
+                        runCatching {
+                            val arr = JSONArray(c.repliesJson)
+                            List(arr.length()) { i -> arr.getString(i) }
+                        }.getOrDefault(emptyList())
+                    }
+                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        ListItem(
+                            headlineContent = {
+                                Text(
+                                    text = c.content,
+                                    fontWeight = if (c.isResolved) FontWeight.Normal else FontWeight.Medium
+                                )
+                            },
+                            supportingContent = {
+                                Column {
+                                    val meta = buildString {
+                                        if (c.quotedText.isNotBlank()) append("\"${c.quotedText}\" • ")
+                                        if (c.isActionItem) append("[Action] ")
+                                        append(if (c.isResolved) "Resolved" else "Open")
+                                    }
+                                    Text(meta)
+                                    replies.forEach { rep ->
+                                        Text(
+                                            text = "↳ $rep",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.primary,
+                                            modifier = Modifier.padding(top = 2.dp)
+                                        )
+                                    }
                                 }
-                                IconButton(onClick = { onDeleteComment(c) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete")
+                            },
+                            trailingContent = {
+                                Row {
+                                    IconButton(onClick = { replyTarget = c; replyDraft = "" }) {
+                                        Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = "Reply")
+                                    }
+                                    IconButton(onClick = { editTarget = c; editDraft = c.content }) {
+                                        Icon(Icons.Default.Edit, contentDescription = "Edit")
+                                    }
+                                    IconButton(onClick = { onToggleResolve(c) }) {
+                                        Icon(Icons.Default.Check, contentDescription = "Resolve")
+                                    }
+                                    IconButton(onClick = { onDeleteComment(c) }) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete")
+                                    }
                                 }
                             }
-                        }
-                    )
+                        )
+                        HorizontalDivider()
+                    }
                 }
             }
         }
+    }
+
+    replyTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { replyTarget = null },
+            title = { Text("Add a reply") },
+            text = { OutlinedTextField(value = replyDraft, onValueChange = { replyDraft = it }, placeholder = { Text("Write reply...") }) },
+            confirmButton = {
+                TextButton(onClick = { onReplyComment(target, replyDraft); replyTarget = null }) { Text("Reply") }
+            },
+            dismissButton = { TextButton(onClick = { replyTarget = null }) { Text("Cancel") } }
+        )
+    }
+
+    editTarget?.let { target ->
+        AlertDialog(
+            onDismissRequest = { editTarget = null },
+            title = { Text("Edit comment") },
+            text = { OutlinedTextField(value = editDraft, onValueChange = { editDraft = it }) },
+            confirmButton = {
+                TextButton(onClick = { onEditComment(target, editDraft); editTarget = null }) { Text("Save") }
+            },
+            dismissButton = { TextButton(onClick = { editTarget = null }) { Text("Cancel") } }
+        )
     }
 }
 
