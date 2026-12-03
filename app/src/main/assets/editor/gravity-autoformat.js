@@ -140,7 +140,7 @@
         }
         if (i < lines.length) i++; // skip closing ```
         const detected = lang || detectCodeLanguage(codeLines);
-        out.push(`<div class="gravity-code-wrap"><div class="gravity-code-lang">${esc(detected)}</div><pre class="gravity-code"><code>${highlightCode(codeLines.join('\n'), detected)}</code></pre></div>`);
+        out.push(`<div class="gravity-code-wrap"><div class="gravity-code-head" contenteditable="false"><span class="gravity-code-lang">${esc(detected)}</span><span class="gravity-code-diag-btn" data-lang="${esc(detected)}">Diagram</span></div><pre class="gravity-code"><code>${highlightCode(codeLines.join('\n'), detected)}</code></pre></div>`);
         stats.codeBlocks++;
         continue;
       }
@@ -213,7 +213,7 @@
           }
         }
         const detected = detectCodeLanguage(codeLines);
-        out.push(`<div class="gravity-code-wrap"><div class="gravity-code-lang">${esc(detected)}</div><pre class="gravity-code"><code>${highlightCode(codeLines.join('\n'), detected)}</code></pre></div>`);
+        out.push(`<div class="gravity-code-wrap"><div class="gravity-code-head" contenteditable="false"><span class="gravity-code-lang">${esc(detected)}</span><span class="gravity-code-diag-btn" data-lang="${esc(detected)}">Diagram</span></div><pre class="gravity-code"><code>${highlightCode(codeLines.join('\n'), detected)}</code></pre></div>`);
         stats.codeBlocks++;
         continue;
       }
