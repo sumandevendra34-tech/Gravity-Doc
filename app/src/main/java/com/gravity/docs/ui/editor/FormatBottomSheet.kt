@@ -276,7 +276,7 @@ private fun ParagraphFormatContent(
         Text("Line spacing", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onChangeLineSpacing(-0.15f) }) { Icon(Icons.Default.Remove, "Decrease spacing") }
-            Text(String.format("%.2f", lineSpacing), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
+            Text(String.format(java.util.Locale.US, "%.2f", lineSpacing), fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp))
             IconButton(onClick = { onChangeLineSpacing(0.15f) }) { Icon(Icons.Default.Add, "Increase spacing") }
         }
     }
@@ -291,15 +291,25 @@ private fun ParagraphFormatContent(
 
 @Composable
 private fun TableFormatContent(controller: EditorController) {
-    Text("Table Controls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    Text("Rows & Columns", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { controller.addTableRow() }, modifier = Modifier.weight(1f)) { Text("+ Row") }
-        OutlinedButton(onClick = { controller.addTableCol() }, modifier = Modifier.weight(1f)) { Text("+ Column") }
+        OutlinedButton(onClick = { controller.insertRowRelative(-1) }, modifier = Modifier.weight(1f)) { Text("+ Row Above") }
+        OutlinedButton(onClick = { controller.insertRowRelative(1) }, modifier = Modifier.weight(1f)) { Text("+ Row Below") }
     }
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { controller.deleteTableRow() }, modifier = Modifier.weight(1f)) { Text("Delete row") }
-        OutlinedButton(onClick = { controller.deleteTableCol() }, modifier = Modifier.weight(1f)) { Text("Delete col") }
+        OutlinedButton(onClick = { controller.insertColRelative(-1) }, modifier = Modifier.weight(1f)) { Text("+ Col Left") }
+        OutlinedButton(onClick = { controller.insertColRelative(1) }, modifier = Modifier.weight(1f)) { Text("+ Col Right") }
     }
+
+    HorizontalDivider()
+    Text("Merge & Unmerge Cells", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        OutlinedButton(onClick = { controller.mergeCellRight() }, modifier = Modifier.weight(1f)) { Text("Merge →") }
+        OutlinedButton(onClick = { controller.mergeCellDown() }, modifier = Modifier.weight(1f)) { Text("Merge ↓") }
+        OutlinedButton(onClick = { controller.unmergeCell() }, modifier = Modifier.weight(1f)) { Text("Unmerge") }
+    }
+
+    HorizontalDivider()
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -307,9 +317,48 @@ private fun TableFormatContent(controller: EditorController) {
     ) {
         Text("Minimum row height", style = MaterialTheme.typography.labelLarge)
         Row {
-            IconButton(onClick = { controller.adjustRowHeight(-8) }) { Icon(Icons.Default.Remove, "Shorter") }
-            IconButton(onClick = { controller.adjustRowHeight(8) }) { Icon(Icons.Default.Add, "Taller") }
+            IconButton(onClick = { controller.adjustRowHeight(-10) }) { Icon(Icons.Default.Remove, "Shorter") }
+            IconButton(onClick = { controller.adjustRowHeight(10) }) { Icon(Icons.Default.Add, "Taller") }
         }
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("Column width", style = MaterialTheme.typography.labelLarge)
+        Row {
+            IconButton(onClick = { controller.adjustColWidth(-18) }) { Icon(Icons.Default.Remove, "Narrower") }
+            IconButton(onClick = { controller.adjustColWidth(18) }) { Icon(Icons.Default.Add, "Wider") }
+        }
+    }
+    OutlinedButton(onClick = { controller.distributeColumns() }, modifier = Modifier.fillMaxWidth()) {
+        Text("Distribute columns evenly")
+    }
+
+    HorizontalDivider()
+    Text("Cell background color", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        listOf("transparent", "#EFF6FF", "#DCFCE7", "#FEF9C3", "#FEE2E2", "#F3E8FF", "#F1F5F9").forEach { hex ->
+            ColorDot(hex = hex) { controller.setCellBgColor(hex) }
+        }
+    }
+
+    Text("Table border", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FilterChip(selected = false, onClick = { controller.setTableBorder("#9AA0A6", 0) }, label = { Text("No border") })
+        FilterChip(selected = false, onClick = { controller.setTableBorder("#9AA0A6", 1) }, label = { Text("1px Grey") })
+        FilterChip(selected = false, onClick = { controller.setTableBorder("#1A73E8", 2) }, label = { Text("2px Blue") })
+        FilterChip(selected = false, onClick = { controller.setTableBorder("#0F172A", 2) }, label = { Text("2px Dark") })
+    }
+
+    HorizontalDivider()
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(onClick = { controller.deleteTableRow() }, modifier = Modifier.weight(1f)) { Text("Delete row") }
+        OutlinedButton(onClick = { controller.deleteTableCol() }, modifier = Modifier.weight(1f)) { Text("Delete col") }
     }
     OutlinedButton(
         onClick = { controller.deleteTable() },
