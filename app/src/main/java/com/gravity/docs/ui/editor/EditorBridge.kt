@@ -210,4 +210,6 @@ class EditorController {
     fun magicCleanAndLatex() = eval("window.GravityEditor && window.GravityEditor.magicCleanAndLatex();")
     fun insertCodeDiagram(code: String, langHint: String, includeMermaid: Boolean) =
         eval("window.GravityEditor && window.GravityEditor.insertCodeDiagram(${q(code)}, ${q(langHint)}, $includeMermaid);")
+    fun renderDesignCode(rawCode: String, replaceDoc: Boolean) =
+        eval("window.GravityEditor && window.GravityEditor.renderDesignCode(${q(rawCode)}, $replaceDoc);")
 }
