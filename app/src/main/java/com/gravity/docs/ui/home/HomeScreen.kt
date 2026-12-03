@@ -23,7 +23,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -400,6 +403,43 @@ fun HomeScreen(
                         )
                         TextButton(onClick = { viewModel.emptyTrash() }) {
                             Text("Empty Trash")
+                        }
+                    }
+                }
+
+                // Quick #Tags Strip (Obsidian-style instant tag filtering)
+                val quickTags = remember(documents) {
+                    val found = Regex("#[A-Za-z][A-Za-z0-9_]{1,20}")
+                        .findAll(documents.joinToString(" ") { it.title + " " + it.previewSnippet })
+                        .map { it.value }
+                        .distinct()
+                        .take(8)
+                        .toList()
+                    found
+                }
+                if (quickTags.isNotEmpty() || searchQuery.startsWith("#")) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 16.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (searchQuery.startsWith("#")) {
+                            FilterChip(
+                                selected = true,
+                                onClick = { viewModel.updateSearchQuery("") },
+                                label = { Text("Clear ${searchQuery}") }
+                            )
+                        }
+                        quickTags.forEach { tag ->
+                            FilterChip(
+                                selected = searchQuery.equals(tag, ignoreCase = true),
+                                onClick = {
+                                    viewModel.updateSearchQuery(if (searchQuery == tag) "" else tag)
+                                },
+                                label = { Text(tag) }
+                            )
                         }
                     }
                 }
