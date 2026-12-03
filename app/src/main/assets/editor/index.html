@@ -15,7 +15,7 @@
     --code-fg: #e2e8f0;
     --callout-bg: #eff6ff;
   }
-  body.dark-canvas {
+  html.dark-canvas, body.dark-canvas {
     --canvas-bg: #1e1f20;
     --page-bg: #000000;
     --text-color: #e3e3e3;
@@ -33,7 +33,8 @@
     font-family: Arial, Roboto, -apple-system, sans-serif;
     font-size: 11pt;
     line-height: 1.5;
-    min-height: 100vh;
+    min-height: 100%;
+    height: 100%;
     -webkit-tap-highlight-color: transparent;
   }
   #page-wrapper {
@@ -57,10 +58,10 @@
     overflow-wrap: anywhere;
     white-space: pre-wrap;
   }
-  body.pageless #editor { max-width: 100%; min-height: 88vh; box-shadow: none; border-radius: 0; padding: 18px 16px 60px; }
+  body.pageless #editor { max-width: 100% !important; min-height: 100vh !important; box-shadow: none; border: none !important; border-radius: 0; padding: 20px 24px 80px; }
   body.landscape #editor { max-width: 1056px; }
   body.no-print-layout #page-wrapper { padding: 0 0 88px; }
-  body.no-print-layout #editor { max-width: 100% !important; min-height: 92vh; box-shadow: none; border: none !important; border-radius: 0; padding: 18px 18px 60px; }
+  body.no-print-layout #editor { max-width: 100% !important; min-height: 100vh !important; box-shadow: none; border: none !important; border-radius: 0; padding: 20px 24px 80px; }
   body.print-layout #page-wrapper { padding: 18px 16px 88px; }
   body.print-layout #editor { padding: 40px 38px 72px; border: 1px solid var(--border-color); }
   /* Multi-Column support */
@@ -736,18 +737,23 @@
       const cv = document.getElementById('gravity-markup-canvas');
       const bar = document.getElementById('gravity-markup-bar');
       if (!cv || !bar) return;
-      const on = enable !== undefined ? !!enable : !cv.classList.contains('drawing');
+      const on = (typeof enable === 'boolean') ? enable : !cv.classList.contains('drawing');
       cv.classList.toggle('drawing', on);
       bar.style.display = on ? 'flex' : 'none';
       if (on) {
-        if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) {
-          cv.width = window.innerWidth; cv.height = window.innerHeight;
-        }
+        cv.width = Math.max(window.innerWidth, document.documentElement.clientWidth || 800);
+        cv.height = Math.max(window.innerHeight, document.documentElement.clientHeight || 600);
       }
+      notifyBridge('onSmartToolResult', on ? 'Markups drawing ON (Pen / Highlighter / Eraser)' : 'Markups drawing OFF');
     },
     setDarkCanvas(isDark, pageColorHex) {
+      document.documentElement.classList.toggle('dark-canvas', !!isDark);
       document.body.classList.toggle('dark-canvas', !!isDark);
-      editor.style.backgroundColor = isDark ? '' : (pageColorHex || '#ffffff');
+      if (pageColorHex && pageColorHex !== '#FFFFFF') {
+        editor.style.backgroundColor = pageColorHex;
+      } else {
+        editor.style.backgroundColor = isDark ? '#000000' : '#ffffff';
+      }
     },
     exec(cmd, val) { editor.focus(); document.execCommand(cmd, false, val !== undefined ? val : null); scheduleSave(); emitSelectionState(); },
     applyStyle(styleType) {
