@@ -1,0 +1,428 @@
+package com.gravity.docs.ui.editor
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.Comment
+import androidx.compose.material.icons.automirrored.filled.FormatIndentDecrease
+import androidx.compose.material.icons.automirrored.filled.FormatIndentIncrease
+import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
+import androidx.compose.material.icons.automirrored.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Undo
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckBox
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.FormatBold
+import androidx.compose.material.icons.filled.FormatColorText
+import androidx.compose.material.icons.filled.FormatItalic
+import androidx.compose.material.icons.filled.FormatListNumbered
+import androidx.compose.material.icons.filled.FormatUnderlined
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.TableRows
+import androidx.compose.material.icons.filled.TextFormat
+import androidx.compose.material.icons.filled.ViewColumn
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.gravity.docs.data.local.entity.DocumentTabEntity
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditorTopActionBar(
+    title: String,
+    isEditMode: Boolean,
+    commentCount: Int,
+    onBack: () -> Unit,
+    onDoneEdit: () -> Unit,
+    onRenameClick: () -> Unit,
+    onUndo: () -> Unit,
+    onRedo: () -> Unit,
+    onOpenFormat: () -> Unit,
+    onOpenInsert: () -> Unit,
+    onOpenComments: () -> Unit,
+    onShareExport: () -> Unit,
+    onOpenMore: () -> Unit
+) {
+    TopAppBar(
+        navigationIcon = {
+            if (isEditMode) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .padding(start = 8.dp)
+                        .clickable(onClick = onDoneEdit)
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Icon(
+                            Icons.Default.Check,
+                            contentDescription = "Done",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            } else {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+            }
+        },
+        title = {
+            if (!isEditMode) {
+                Text(
+                    text = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.clickable(onClick = onRenameClick)
+                )
+            }
+        },
+        actions = {
+            if (isEditMode) {
+                IconButton(onClick = onUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
+                IconButton(onClick = onRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
+                IconButton(onClick = onOpenFormat) { Icon(Icons.Default.TextFormat, contentDescription = "Format") }
+                IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }
+            }
+            IconButton(onClick = onOpenComments) {
+                Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = "Comments ($commentCount)")
+            }
+            if (!isEditMode) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    modifier = Modifier
+                        .padding(end = 4.dp)
+                        .clickable(onClick = onShareExport)
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                        Icon(
+                            Icons.Default.Share,
+                            contentDescription = "Share & export",
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            }
+            IconButton(onClick = onOpenMore) {
+                Icon(Icons.Default.MoreVert, contentDescription = "More")
+            }
+        }
+    )
+}
+
+@Composable
+fun BottomQuickFormattingBar(
+    state: EditorSelectionState,
+    controller: EditorController,
+    onOpenTextColor: () -> Unit
+) {
+    var showBulletStyles by remember { mutableStateOf(false) }
+    var showNumberStyles by remember { mutableStateOf(false) }
+
+    Surface(
+        tonalElevation = 4.dp,
+        shadowElevation = 4.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            QuickToggleIcon(Icons.Default.FormatBold, "Bold", state.bold) { controller.exec("bold") }
+            QuickToggleIcon(Icons.Default.FormatItalic, "Italic", state.italic) { controller.exec("italic") }
+            QuickToggleIcon(Icons.Default.FormatUnderlined, "Underline", state.underline) { controller.exec("underline") }
+            QuickToggleIcon(Icons.Default.FormatColorText, "Text color", false) { onOpenTextColor() }
+
+            // M3 Expressive Split Button: Bulleted list
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    QuickToggleIcon(Icons.AutoMirrored.Filled.FormatListBulleted, "Bulleted list", state.unorderedList) {
+                        controller.exec("insertUnorderedList")
+                    }
+                    IconButton(onClick = { showBulletStyles = true }, modifier = Modifier.size(26.dp)) {
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = "Bullet styles", modifier = Modifier.size(18.dp))
+                    }
+                }
+                DropdownMenu(expanded = showBulletStyles, onDismissRequest = { showBulletStyles = false }) {
+                    DropdownMenuItem(text = { Text("• Disc") }, onClick = { controller.setListStyle(false, "disc"); showBulletStyles = false })
+                    DropdownMenuItem(text = { Text("◦ Circle") }, onClick = { controller.setListStyle(false, "circle"); showBulletStyles = false })
+                    DropdownMenuItem(text = { Text("▪ Square") }, onClick = { controller.setListStyle(false, "square"); showBulletStyles = false })
+                }
+            }
+
+            // M3 Expressive Split Button: Numbered list
+            Box {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    QuickToggleIcon(Icons.Default.FormatListNumbered, "Numbered list", state.orderedList) {
+                        controller.exec("insertOrderedList")
+                    }
+                    IconButton(onClick = { showNumberStyles = true }, modifier = Modifier.size(26.dp)) {
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = "Number styles", modifier = Modifier.size(18.dp))
+                    }
+                }
+                DropdownMenu(expanded = showNumberStyles, onDismissRequest = { showNumberStyles = false }) {
+                    DropdownMenuItem(text = { Text("1, 2, 3") }, onClick = { controller.setListStyle(true, "decimal"); showNumberStyles = false })
+                    DropdownMenuItem(text = { Text("a, b, c") }, onClick = { controller.setListStyle(true, "lower-alpha"); showNumberStyles = false })
+                    DropdownMenuItem(text = { Text("I, II, III") }, onClick = { controller.setListStyle(true, "upper-roman"); showNumberStyles = false })
+                }
+            }
+
+            QuickToggleIcon(Icons.Default.CheckBox, "Checklist", false) { controller.insertChecklist() }
+            QuickToggleIcon(Icons.AutoMirrored.Filled.FormatIndentDecrease, "Decrease indent", false) { controller.exec("outdent") }
+            QuickToggleIcon(Icons.AutoMirrored.Filled.FormatIndentIncrease, "Increase indent", false) { controller.exec("indent") }
+
+            if (state.inTable) {
+                Spacer(Modifier.width(6.dp))
+                QuickToggleIcon(Icons.Default.TableRows, "Add row", false) { controller.addTableRow() }
+                QuickToggleIcon(Icons.Default.ViewColumn, "Add column", false) { controller.addTableCol() }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickToggleIcon(
+    icon: ImageVector,
+    contentDescription: String,
+    active: Boolean,
+    onClick: () -> Unit
+) {
+    val bg = if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val tint = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(20.dp))
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DocumentTabsBottomBar(
+    tabs: List<DocumentTabEntity>,
+    activeTab: DocumentTabEntity?,
+    onSelectTab: (DocumentTabEntity) -> Unit,
+    onAddTab: (title: String, parentId: String?) -> Unit,
+    onRenameTab: (DocumentTabEntity, String) -> Unit,
+    onDuplicateTab: (DocumentTabEntity) -> Unit,
+    onDeleteTab: (DocumentTabEntity) -> Unit,
+    onMoveTab: (String, Boolean) -> Unit
+) {
+    var showTabsSheet by remember { mutableStateOf(false) }
+    var tabToRename by remember { mutableStateOf<DocumentTabEntity?>(null) }
+    var renameText by remember { mutableStateOf("") }
+
+    val activeIdx = tabs.indexOfFirst { it.id == activeTab?.id }.coerceAtLeast(0)
+
+    Surface(
+        tonalElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(44.dp)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { showTabsSheet = true }
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Default.Menu, contentDescription = "Tabs menu", modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = activeTab?.title ?: "Tab 1",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    enabled = activeIdx > 0,
+                    onClick = { if (activeIdx > 0) onSelectTab(tabs[activeIdx - 1]) },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.Default.ChevronLeft, contentDescription = "Previous tab")
+                }
+                IconButton(
+                    enabled = activeIdx < tabs.lastIndex,
+                    onClick = { if (activeIdx < tabs.lastIndex) onSelectTab(tabs[activeIdx + 1]) },
+                    modifier = Modifier.size(34.dp)
+                ) {
+                    Icon(Icons.Default.ChevronRight, contentDescription = "Next tab")
+                }
+            }
+        }
+    }
+
+    if (showTabsSheet) {
+        ModalBottomSheet(onDismissRequest = { showTabsSheet = false }) {
+            Column(modifier = Modifier.padding(bottom = 24.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Document tabs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { onAddTab("Tab ${tabs.size + 1}", null) }) {
+                        Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Add tab")
+                    }
+                }
+                HorizontalDivider()
+                LazyColumn {
+                    items(tabs, key = { it.id }) { tab ->
+                        var menuOpen by remember { mutableStateOf(false) }
+                        val isSubtab = tab.parentTabId != null
+                        ListItem(
+                            modifier = Modifier
+                                .padding(start = if (isSubtab) 24.dp else 0.dp)
+                                .clickable {
+                                    onSelectTab(tab)
+                                    showTabsSheet = false
+                                },
+                            headlineContent = {
+                                Text(
+                                    text = tab.title,
+                                    fontWeight = if (tab.id == activeTab?.id) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (tab.id == activeTab?.id) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                                )
+                            },
+                            trailingContent = {
+                                Box {
+                                    IconButton(onClick = { menuOpen = true }) {
+                                        Icon(Icons.Default.MoreVert, contentDescription = "Tab options")
+                                    }
+                                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                        DropdownMenuItem(text = { Text("Add subtab") }, onClick = {
+                                            menuOpen = false
+                                            onAddTab("${tab.title} Subtab", tab.id)
+                                        })
+                                        DropdownMenuItem(text = { Text("Rename") }, onClick = {
+                                            menuOpen = false
+                                            tabToRename = tab
+                                            renameText = tab.title
+                                        })
+                                        DropdownMenuItem(text = { Text("Duplicate") }, onClick = {
+                                            menuOpen = false
+                                            onDuplicateTab(tab)
+                                        })
+                                        DropdownMenuItem(text = { Text("Move up") }, onClick = {
+                                            menuOpen = false
+                                            onMoveTab(tab.id, true)
+                                        })
+                                        DropdownMenuItem(text = { Text("Move down") }, onClick = {
+                                            menuOpen = false
+                                            onMoveTab(tab.id, false)
+                                        })
+                                        if (tabs.size > 1) {
+                                            DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) }, onClick = {
+                                                menuOpen = false
+                                                onDeleteTab(tab)
+                                            })
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    tabToRename?.let { tab ->
+        AlertDialog(
+            onDismissRequest = { tabToRename = null },
+            title = { Text("Rename tab") },
+            text = {
+                OutlinedTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    singleLine = true,
+                    label = { Text("Tab name") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onRenameTab(tab, renameText)
+                    tabToRename = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { tabToRename = null }) { Text("Cancel") }
+            }
+        )
+    }
+}
