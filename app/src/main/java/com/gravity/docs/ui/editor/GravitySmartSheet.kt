@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.AccountTree
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -46,6 +47,7 @@ fun GravitySmartSheet(
     onAutoFormat: () -> Unit,
     onMagicBoth: () -> Unit,
     onOpenCodeDiagram: () -> Unit,
+    onOpenRenderDesign: () -> Unit,
     onOpenInsertLatex: () -> Unit,
     onRevertLatex: () -> Unit,
     onDismiss: () -> Unit
@@ -92,6 +94,13 @@ fun GravitySmartSheet(
                 supportingContent = { Text("Python, Java, Kotlin, JS ya CSS code ko 100% offline SVG Flowchart + Mermaid (graph TD) me badlein") },
                 leadingContent = { Icon(Icons.Default.AccountTree, null, tint = MaterialTheme.colorScheme.primary) },
                 modifier = Modifier.clickable { onDismiss(); onOpenCodeDiagram() }
+            )
+
+            ListItem(
+                headlineContent = { Text("Render LLM Design (HTML / CSS / SVG)", fontWeight = FontWeight.SemiBold) },
+                supportingContent = { Text("Alag option: LLM ka banaya HTML+CSS layout, SVG diagram ya Mermaid paste karke seedhe designed doc banayein") },
+                leadingContent = { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) },
+                modifier = Modifier.clickable { onDismiss(); onOpenRenderDesign() }
             )
 
             HorizontalDivider()
@@ -180,10 +189,11 @@ fun LatexEquationDialog(
 private val SampleCodeMap = listOf(
     "Python" to """def check_score(score):
     if score >= 90:
-        return "Grade A"
+        return 'Grade A'
     for i in range(3):
         print(i)
-    return "Done"""",
+    return 'Done'
+""",
     "Java" to """public class Auth {
     public boolean login(String user) {
         if (user != null) {
@@ -260,6 +270,63 @@ fun CodeToDiagramDialog(
                 enabled = codeText.isNotBlank(),
                 onClick = { onGenerate(codeText, selectedLang, includeMermaid); onDismiss() }
             ) { Text("Insert Diagram") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+
+private const val SAMPLE_LLM_DESIGN = """<style>
+.g-box { border: 2px solid #1a73e8; border-radius: 12px; padding: 16px; background: #f8fafd; }
+.g-box h2 { color: #1a73e8; margin: 0 0 8px; }
+</style>
+<div class="g-box">
+  <h2>Designed Summary Card</h2>
+  <p>Yeh <strong>HTML + CSS</strong> design code se bana live Gravity document block hai.</p>
+</div>"""
+
+@Composable
+fun RenderDesignDialog(
+    onRender: (rawCode: String, replaceDoc: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var designCode by remember { mutableStateOf("") }
+    var replaceDoc by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Render LLM Design (HTML / CSS / SVG)") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = designCode,
+                    onValueChange = { designCode = it },
+                    label = { Text("Paste HTML+CSS, SVG, or Mermaid code") },
+                    minLines = 6,
+                    maxLines = 10,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = false,
+                        onClick = { designCode = SAMPLE_LLM_DESIGN },
+                        label = { Text("Try Sample Design") }
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = replaceDoc, onCheckedChange = { replaceDoc = it })
+                    Text("Replace entire document (unchecked = insert at cursor)", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = designCode.isNotBlank(),
+                onClick = { onRender(designCode, replaceDoc); onDismiss() }
+            ) { Text("Render Design") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
