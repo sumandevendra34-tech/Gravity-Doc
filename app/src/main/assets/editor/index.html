@@ -190,6 +190,11 @@
     font-size: 11px;
   }
 
+  .gravity-rendered-design {
+    margin: 10px 0;
+    overflow-x: auto;
+  }
+
   @media print {
     body, #page-wrapper { background: #ffffff !important; padding: 0 !important; }
     #editor { box-shadow: none !important; border: none !important; max-width: 100% !important; }
@@ -594,6 +599,64 @@
       document.execCommand('insertHTML', false, res.html);
       scheduleSave();
       notifyBridge('onSmartToolResult', `Diagram generated: ${res.lang} (${res.nodeCount} nodes)`);
+    },
+    renderDesignCode(rawCode, replaceDoc) {
+      if (!rawCode || !rawCode.trim()) return;
+      let code = rawCode.trim();
+      // Unwrap markdown code fences if copied directly from an LLM (```html ... ``` or ```svg ... ```)
+      const fence = code.match(/^```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n```$/);
+      if (fence) code = fence[1].trim();
+
+      // If user pasted raw Mermaid graph TD / flowchart syntax directly, render offline SVG
+      if (/^(graph|flowchart)\s+(TD|TB|LR)/i.test(code) && window.GravityDiagram) {
+        const lines = code.split('\n').slice(1);
+        const nodes = [];
+        const edges = [];
+        const seen = new Set();
+        lines.forEach(l => {
+          const m = l.trim().match(/^([A-Za-z0-9_]+)(?:\[\"?([^\]"]+)\"?\]|\(\[?\"?([^\)\]"]+)\"?\]?\)|\{\{?\"?([^\}"]+)\"?\}?\})?\s*-->\s*(?:\|([^|]+)\|\s*)?([A-Za-z0-9_]+)(?:\[\"?([^\]"]+)\"?\]|\(\[?\"?([^\)\]"]+)\"?\]?\)|\{\{?\"?([^\}"]+)\"?\}?\})?/);
+          if (m) {
+            const id1 = m[1], lbl1 = m[2] || m[3] || m[4] || id1;
+            const edgeLbl = m[5] || '';
+            const id2 = m[6], lbl2 = m[7] || m[8] || m[9] || id2;
+            if (!seen.has(id1)) { seen.add(id1); nodes.push({ id: id1, type: m[4] ? 'cond' : (m[3] ? 'start' : 'process'), label: lbl1 }); }
+            if (!seen.has(id2)) { seen.add(id2); nodes.push({ id: id2, type: m[9] ? 'cond' : (m[8] ? 'end' : 'process'), label: lbl2 }); }
+            edges.push({ from: id1, to: id2, label: edgeLbl });
+          }
+        });
+        if (nodes.length > 0) {
+          const svg = window.GravityDiagram.renderSvgFlowchart({ lang: 'Mermaid', nodes, edges });
+          const block = '<div class="gravity-diagram-card" contenteditable="false"><div class="gravity-diagram-head">Rendered Diagram (' + nodes.length + ' nodes)</div>' + svg + '</div><p><br></p>';
+          if (replaceDoc) editor.innerHTML = block;
+          else { editor.focus(); document.execCommand('insertHTML', false, block); }
+          scheduleSave();
+          notifyBridge('onSmartToolResult', 'Rendered Mermaid diagram (' + nodes.length + ' nodes)');
+          return;
+        }
+      }
+
+      // Extract <style> blocks + <body> if a full HTML page was pasted
+      let styles = '';
+      const styleMatches = code.match(/<style[^>]*>[\s\S]*?<\/style>/gi);
+      if (styleMatches) styles = styleMatches.join('\n');
+      const bodyMatch = code.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+      let bodyHtml = bodyMatch ? bodyMatch[1] : code.replace(/<!DOCTYPE[^>]*>/gi, '').replace(/<\/?(html|head|meta|title|link)[^>]*>/gi, '').replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
+
+      // Security & stability: strip <script> tags and inline on* event handlers
+      bodyHtml = bodyHtml.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
+      bodyHtml = bodyHtml.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
+      bodyHtml = bodyHtml.replace(/javascript:/gi, '');
+
+      const finalBlock = '<div class="gravity-rendered-design">' + styles + bodyHtml + '</div><p><br></p>';
+      if (replaceDoc) {
+        editor.innerHTML = finalBlock;
+      } else {
+        editor.focus();
+        document.execCommand('insertHTML', false, finalBlock);
+      }
+      scheduleSave();
+      emitStats();
+      notifyBridge('onSmartToolResult', replaceDoc ? 'LLM Design rendered as full document' : 'LLM Design inserted into document');
     }
   };
 })();
