@@ -96,6 +96,7 @@ fun EditorScreen(
     var showSmartSheet by remember { mutableStateOf(false) }
     var latexEditDialogState by remember { mutableStateOf<LatexEditRequest?>(null) }
     var showCodeDiagramDialog by remember { mutableStateOf(false) }
+    var showRenderDesignDialog by remember { mutableStateOf(false) }
     var showInsertSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
     var showOutlineSheet by remember { mutableStateOf(false) }
@@ -299,6 +300,7 @@ fun EditorScreen(
                 viewModel.controller.magicCleanAndLatex()
             },
             onOpenCodeDiagram = { showCodeDiagramDialog = true },
+            onOpenRenderDesign = { showRenderDesignDialog = true },
             onOpenInsertLatex = {
                 latexEditDialogState = LatexEditRequest()
             },
@@ -319,6 +321,17 @@ fun EditorScreen(
         )
     }
 
+
+
+    if (showRenderDesignDialog) {
+        RenderDesignDialog(
+            onRender = { rawCode, replaceDoc ->
+                viewModel.createManualSnapshot("Before LLM Design Render")
+                viewModel.controller.renderDesignCode(rawCode, replaceDoc)
+            },
+            onDismiss = { showRenderDesignDialog = false }
+        )
+    }
 
     if (showCodeDiagramDialog) {
         CodeToDiagramDialog(
