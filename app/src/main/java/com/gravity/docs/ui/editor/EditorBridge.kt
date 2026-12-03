@@ -39,18 +39,24 @@ data class FindResultState(
     val current: Int = 0
 )
 
+data class LatexEditRequest(
+    val id: String = "",
+    val latex: String = "",
+    val isDisplay: Boolean = false
+)
+
 class EditorJsBridge(
     private val onContentChangedCallback: (String) -> Unit,
     private val onSelectionChangedCallback: (EditorSelectionState) -> Unit,
     private val onStatsChangedCallback: (DocumentStats) -> Unit,
     private val onOutlineReadyCallback: (List<OutlineItem>) -> Unit,
     private val onFindResultsCallback: (FindResultState) -> Unit,
-    private val onAtTriggerCallback: () -> Unit
+    private val onAtTriggerCallback: () -> Unit,
+    private val onSmartToolResultCallback: (String) -> Unit = {},
+    private val onEditLatexRequestedCallback: (LatexEditRequest) -> Unit = {}
 ) {
     @JavascriptInterface
-    fun onContentChanged(html: String) {
-        onContentChangedCallback(html)
-    }
+    fun onContentChanged(html: String) = onContentChangedCallback(html)
 
     @JavascriptInterface
     fun onSelectionStateChanged(json: String) {
@@ -114,18 +120,30 @@ class EditorJsBridge(
     }
 
     @JavascriptInterface
-    fun onAtTrigger(unused: String) {
-        onAtTriggerCallback()
+    fun onAtTrigger(unused: String) = onAtTriggerCallback()
+
+    @JavascriptInterface
+    fun onSmartToolResult(message: String) = onSmartToolResultCallback(message)
+
+    @JavascriptInterface
+    fun onEditLatexRequested(json: String) {
+        runCatching {
+            val o = JSONObject(json)
+            onEditLatexRequestedCallback(
+                LatexEditRequest(
+                    id = o.optString("id"),
+                    latex = o.optString("latex"),
+                    isDisplay = o.optBoolean("display")
+                )
+            )
+        }
     }
 }
 
 class EditorController {
     var webView: WebView? = null
 
-    private fun eval(js: String) {
-        webView?.post { webView?.evaluateJavascript(js, null) }
-    }
-
+    private fun eval(js: String) { webView?.post { webView?.evaluateJavascript(js, null) } }
     private fun q(s: String): String = JSONObject.quote(s)
 
     fun setHtml(html: String) = eval("window.GravityEditor && window.GravityEditor.setHtml(${q(html)});")
@@ -182,4 +200,12 @@ class EditorController {
     fun replaceAll(query: String, replacement: String) =
         eval("window.GravityEditor && window.GravityEditor.replaceAll(${q(query)}, ${q(replacement)});")
     fun clearFind() = eval("window.GravityEditor && window.GravityEditor.clearFind();")
+
+    // --- Step 5 Smart Features ---
+    fun convertAllLatex() = eval("window.GravityEditor && window.GravityEditor.convertAllLatex();")
+    fun revertAllLatex() = eval("window.GravityEditor && window.GravityEditor.revertAllLatex();")
+    fun insertOrUpdateLatex(id: String, rawLatex: String, isDisplay: Boolean) =
+        eval("window.GravityEditor && window.GravityEditor.insertOrUpdateLatex(${q(id)}, ${q(rawLatex)}, $isDisplay);")
+    fun autoFormatDocument() = eval("window.GravityEditor && window.GravityEditor.autoFormatDocument();")
+    fun magicCleanAndLatex() = eval("window.GravityEditor && window.GravityEditor.magicCleanAndLatex();")
 }
