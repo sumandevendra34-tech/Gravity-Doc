@@ -178,6 +178,7 @@ fun DocumentMoreBottomSheet(
     onPrintPdf: () -> Unit,
     onMakeCopy: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenBacklinks: () -> Unit,
     onToggleStar: () -> Unit,
     onOpenDetails: () -> Unit,
     onDismiss: () -> Unit
@@ -219,6 +220,7 @@ fun DocumentMoreBottomSheet(
                 leadingContent = { Icon(if (doc.isStarred) Icons.Default.Star else Icons.Default.StarBorder, null) },
                 trailingContent = { Switch(checked = doc.isStarred, onCheckedChange = { onToggleStar() }) }
             )
+            ListItem(headlineContent = { Text("Backlinks ([[Wiki-Links]])") }, leadingContent = { Icon(Icons.Default.Link, null) }, modifier = Modifier.clickable { onDismiss(); onOpenBacklinks() })
             ListItem(headlineContent = { Text("Details") }, leadingContent = { Icon(Icons.Default.Info, null) }, modifier = Modifier.clickable { onDismiss(); onOpenDetails() })
         }
     }
@@ -496,4 +498,67 @@ fun InsertTableDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SlashCommandsSheet(
+    isPageless: Boolean,
+    onCommand: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+            Text("Slash Commands (/)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            HorizontalDivider()
+            listOf(
+                "/table" to "Insert Table",
+                "/latex" to "Insert LaTeX Formula",
+                "/diagram" to "Code → Diagram (Offline SVG)",
+                "/design" to "Render LLM Design (HTML/CSS/SVG)",
+                "/wikilink" to "Link Another Document ([[...]])",
+                "/checklist" to "Insert Checklist",
+                "/line" to "Insert Horizontal Line"
+            ).forEach { (cmd, desc) ->
+                ListItem(
+                    headlineContent = { Text(cmd, fontWeight = FontWeight.Bold) },
+                    supportingContent = { Text(desc) },
+                    modifier = Modifier.clickable { onDismiss(); onCommand(cmd) }
+                )
+            }
+            if (!isPageless) {
+                ListItem(
+                    headlineContent = { Text("/pagebreak", fontWeight = FontWeight.Bold) },
+                    supportingContent = { Text("Insert Page Break") },
+                    modifier = Modifier.clickable { onDismiss(); onCommand("/pagebreak") }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun WikiLinkPickerSheet(
+    documents: List<DocumentEntity>,
+    onPick: (DocumentEntity) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(bottom = 24.dp)) {
+            Text("Link Document ([[Wiki-Link]])", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            HorizontalDivider()
+            LazyColumn(modifier = Modifier.height(280.dp)) {
+                items(documents, key = { it.id }) { d ->
+                    ListItem(
+                        headlineContent = { Text(d.title, fontWeight = FontWeight.Medium) },
+                        supportingContent = { Text(d.folderName) },
+                        leadingContent = { Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary) },
+                        modifier = Modifier.clickable { onPick(d); onDismiss() }
+                    )
+                }
+            }
+        }
+    }
 }
