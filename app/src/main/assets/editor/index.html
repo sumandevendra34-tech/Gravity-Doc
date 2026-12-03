@@ -312,6 +312,18 @@
     cursor: pointer;
   }
 
+
+  a.gravity-wikilink {
+    display: inline-block;
+    background: rgba(26, 115, 232, 0.12);
+    color: #114b9c !important;
+    text-decoration: none !important;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 6px;
+    border: 1px solid rgba(26, 115, 232, 0.28);
+  }
+
   @media print {
     body, #page-wrapper { background: #ffffff !important; padding: 0 !important; }
     #editor { box-shadow: none !important; border: none !important; max-width: 100% !important; }
@@ -420,11 +432,30 @@
       }
     }
     if (e.data === '@') notifyBridge('onAtTrigger', '');
+    if (e.data === '/') {
+      const sel = window.getSelection();
+      const txt = sel && sel.anchorNode && sel.anchorNode.nodeValue ? sel.anchorNode.nodeValue.slice(0, sel.anchorOffset) : '';
+      if (txt === '/' || /\s\/$/.test(txt)) notifyBridge('onSlashTrigger', '');
+    }
+    if (e.data === '[') {
+      const sel = window.getSelection();
+      const txt = sel && sel.anchorNode && sel.anchorNode.nodeValue ? sel.anchorNode.nodeValue.slice(0, sel.anchorOffset) : '';
+      if (txt.endsWith('[[')) notifyBridge('onWikiTrigger', '');
+    }
     scheduleSave();
     emitSelectionState();
   });
 
   editor.addEventListener('click', (e) => {
+    const wl = e.target.closest ? e.target.closest('a.gravity-wikilink') : null;
+    if (wl) {
+      e.preventDefault();
+      const href = wl.getAttribute('href') || '';
+      if (href.startsWith('gravity://doc/')) {
+        notifyBridge('onOpenWikiLink', href.replace('gravity://doc/', ''));
+      }
+      return;
+    }
     if (e.target && e.target.classList && e.target.classList.contains('gravity-code-diag-btn')) {
       const wrap = e.target.closest('.gravity-code-wrap');
       const pre = wrap ? wrap.querySelector('pre.gravity-code') : null;
@@ -580,6 +611,15 @@
   });
 
   editor.addEventListener('click', (e) => {
+    const wl = e.target.closest ? e.target.closest('a.gravity-wikilink') : null;
+    if (wl) {
+      e.preventDefault();
+      const href = wl.getAttribute('href') || '';
+      if (href.startsWith('gravity://doc/')) {
+        notifyBridge('onOpenWikiLink', href.replace('gravity://doc/', ''));
+      }
+      return;
+    }
     setTimeout(updateImageOverlay, 20);
     const sug = e.target.closest ? e.target.closest('ins.gravity-sug') : null;
     if (sug) { activeSugEl = sug; gsCard.style.display = 'flex'; }
@@ -669,6 +709,32 @@
       const list = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, ordered ? 'ol' : 'ul') : null;
       if (list && styleType) list.style.listStyleType = styleType;
       scheduleSave();
+    },
+
+    insertWikiLink(docId, docTitle) {
+      editor.focus();
+      const sel = window.getSelection();
+      if (sel && sel.anchorNode && sel.anchorNode.nodeType === 3) {
+        const val = sel.anchorNode.nodeValue || '';
+        const off = sel.anchorOffset;
+        if (val.slice(Math.max(0, off - 2), off) === '[[') {
+          document.execCommand('delete', false, null);
+          document.execCommand('delete', false, null);
+        }
+      }
+      document.execCommand('insertHTML', false, '<a class="gravity-wikilink" href="gravity://doc/' + docId + '">[[' + docTitle.replace(/</g,'&lt;') + ']]</a>&nbsp;');
+      scheduleSave();
+    },
+    consumeSlashChar() {
+      editor.focus();
+      const sel = window.getSelection();
+      if (sel && sel.anchorNode && sel.anchorNode.nodeType === 3) {
+        const val = sel.anchorNode.nodeValue || '';
+        const off = sel.anchorOffset;
+        if (off > 0 && val[off - 1] === '/') {
+          document.execCommand('delete', false, null);
+        }
+      }
     },
     insertChecklist() { editor.focus(); document.execCommand('insertHTML', false, '<ul class="gravity-checklist"><li><input type="checkbox"><span>Checklist item</span></li></ul><p><br></p>'); scheduleSave(); },
     insertLink(text, url) {
