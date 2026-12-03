@@ -68,6 +68,7 @@ import java.util.Locale
 fun EditorScreen(
     viewModel: EditorViewModel,
     autoSnapshotOnExit: Boolean,
+    onOpenDocument: (String) -> Unit,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -89,6 +90,10 @@ fun EditorScreen(
     val lineSpacing by viewModel.lineSpacing.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val atTrigger by viewModel.atTriggerSignal.collectAsState()
+    val slashTrigger by viewModel.slashTriggerSignal.collectAsState()
+    val wikiTrigger by viewModel.wikiTriggerSignal.collectAsState()
+    val allDocs by viewModel.allDocuments.collectAsState()
+    val backlinks by viewModel.backlinks.collectAsState()
 
     val systemDark = isSystemInDarkTheme()
     val isDarkCanvas = darkOverride ?: systemDark
@@ -108,6 +113,7 @@ fun EditorScreen(
     var showPageSetupDialog by remember { mutableStateOf(false) }
     var showWordCountDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
+    var showBacklinksSheet by remember { mutableStateOf(false) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showLinkDialog by remember { mutableStateOf(false) }
@@ -281,7 +287,10 @@ fun EditorScreen(
                             onFindResultsCallback = viewModel::updateFindState,
                             onAtTriggerCallback = viewModel::triggerAtMenu,
                             onSmartToolResultCallback = { msg -> viewModel.postSmartMessage(msg) },
-                            onEditLatexRequestedCallback = { req -> latexEditDialogState = req }
+                            onEditLatexRequestedCallback = { req -> latexEditDialogState = req },
+                            onSlashTriggerCallback = viewModel::triggerSlashMenu,
+                            onWikiTriggerCallback = viewModel::triggerWikiMenu,
+                            onOpenWikiLinkCallback = { targetId -> onOpenDocument(targetId) }
                         )
                         addJavascriptInterface(bridge, "GravityBridge")
                         webViewClient = object : WebViewClient() {
@@ -357,6 +366,60 @@ fun EditorScreen(
         )
     }
 
+
+    if (slashTrigger) {
+        SlashCommandsSheet(
+            isPageless = doc?.isPageless == true,
+            onCommand = { cmd ->
+                viewModel.controller.consumeSlashChar()
+                when (cmd) {
+                    "/table" -> showTableDialog = true
+                    "/latex" -> latexEditDialogState = LatexEditRequest()
+                    "/diagram" -> showCodeDiagramDialog = true
+                    "/design" -> showRenderDesignDialog = true
+                    "/wikilink" -> viewModel.triggerWikiMenu()
+                    "/checklist" -> viewModel.controller.insertChecklist()
+                    "/line" -> viewModel.controller.insertHorizontalLine()
+                    "/pagebreak" -> viewModel.controller.insertPageBreak()
+                }
+            },
+            onDismiss = { viewModel.consumeSlashTrigger() }
+        )
+    }
+
+    if (wikiTrigger) {
+        WikiLinkPickerSheet(
+            documents = allDocs.filter { it.id != viewModel.documentId },
+            onPick = { target -> viewModel.controller.insertWikiLink(target.id, target.title) },
+            onDismiss = { viewModel.consumeWikiTrigger() }
+        )
+    }
+
+    if (showBacklinksSheet) {
+        ModalBottomSheet(onDismissRequest = { showBacklinksSheet = false }) {
+            Column(modifier = Modifier.padding(bottom = 24.dp)) {
+                Text("Backlinks (Documents linking here)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+                HorizontalDivider()
+                if (backlinks.isEmpty()) {
+                    Text("No other documents link here yet. Type [[ in any document to link!", modifier = Modifier.padding(20.dp))
+                } else {
+                    LazyColumn {
+                        items(backlinks, key = { it.id }) { bDoc ->
+                            ListItem(
+                                headlineContent = { Text(bDoc.title, fontWeight = FontWeight.Medium) },
+                                supportingContent = { Text(bDoc.folderName) },
+                                modifier = Modifier.clickable {
+                                    showBacklinksSheet = false
+                                    onOpenDocument(bDoc.id)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     if (showFormatSheet) {
         FormatBottomSheet(
             selectionState = selectionState,
@@ -419,6 +482,7 @@ fun EditorScreen(
             onPrintPdf = { viewModel.printDocument(context) },
             onMakeCopy = viewModel::makeCopy,
             onOpenHistory = { showHistorySheet = true },
+            onOpenBacklinks = { showBacklinksSheet = true },
             onToggleStar = viewModel::toggleStar,
             onOpenDetails = { showDetailsDialog = true },
             onDismiss = { showMoreSheet = false }
