@@ -245,6 +245,73 @@
   .gt-mini-bar span:active { background: #1a73e8; }
   .gt-mini-bar span.gt-del { color: #fca5a5; }
 
+
+  /* --- IMAGE ON-CANVAS HANDLES, SUGGESTION CARD & FAST-SCROLL HEADING PILL --- */
+  #gravity-img-overlay, #gravity-sug-card, #gravity-fast-pill {
+    position: fixed;
+    z-index: 60;
+    display: none;
+    user-select: none;
+  }
+  .gi-bar {
+    display: flex;
+    gap: 5px;
+    background: #0f172a;
+    color: #ffffff;
+    padding: 5px 8px;
+    border-radius: 18px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .gi-bar span { padding: 3px 8px; border-radius: 10px; cursor: pointer; }
+  .gi-bar span:active { background: #1a73e8; }
+  .gi-bar span.gi-del { color: #fca5a5; }
+  #gravity-sug-card {
+    bottom: 62px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #ffffff;
+    color: #0f172a;
+    border: 1.5px solid #1a73e8;
+    border-radius: 14px;
+    padding: 10px 14px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+    font-family: Arial, sans-serif;
+    font-size: 13px;
+    align-items: center;
+    gap: 10px;
+  }
+  .gs-btn { padding: 5px 12px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 12px; }
+  .gs-acc { background: #1a73e8; color: #ffffff; }
+  .gs-rej { background: #fee2e2; color: #b91c1c; }
+  #gravity-fast-pill {
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: rgba(15, 23, 42, 0.88);
+    color: #ffffff;
+    padding: 6px 12px;
+    border-radius: 16px;
+    font-family: Arial, sans-serif;
+    font-size: 11.5px;
+    font-weight: 600;
+    max-width: 180px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    pointer-events: none;
+  }
+  ins.gravity-sug {
+    background: rgba(26, 115, 232, 0.14);
+    color: #114b9c;
+    text-decoration: underline;
+    border-radius: 3px;
+    padding: 0 2px;
+    cursor: pointer;
+  }
+
   @media print {
     body, #page-wrapper { background: #ffffff !important; padding: 0 !important; }
     #editor { box-shadow: none !important; border: none !important; max-width: 100% !important; }
@@ -260,6 +327,9 @@
   <div id="page-wrapper">
     <div id="editor" contenteditable="false" spellcheck="true"><p><br></p></div>
   </div>
+  <div id="gravity-img-overlay"><div class="gi-bar"><span id="gi-smaller">-10%</span><span id="gi-larger">+10%</span><span id="gi-rot">↻ 90°</span><span id="gi-del" class="gi-del">Delete</span></div></div>
+  <div id="gravity-sug-card"><span>Suggestion</span><span id="gs-acc" class="gs-btn gs-acc">Accept ✓</span><span id="gs-rej" class="gs-btn gs-rej">Reject ✗</span></div>
+  <div id="gravity-fast-pill"></div>
   <div id="gravity-table-overlay">
     <div id="gt-add-row" class="gt-handle-btn" title="Add row">+</div>
     <div id="gt-add-col" class="gt-handle-btn" title="Add column">+</div>
@@ -343,7 +413,11 @@
 
   editor.addEventListener('input', (e) => {
     if (suggestingMode && e.inputType === 'insertText' && e.data) {
-      document.execCommand('foreColor', false, '#114b9c');
+      const sel = window.getSelection();
+      if (sel && sel.anchorNode && !getClosestTag(sel.anchorNode, 'ins')) {
+        document.execCommand('delete', false, null);
+        document.execCommand('insertHTML', false, '<ins class="gravity-sug">' + e.data.replace(/</g,'&lt;') + '</ins>');
+      }
     }
     if (e.data === '@') notifyBridge('onAtTrigger', '');
     scheduleSave();
@@ -446,6 +520,88 @@
   document.getElementById('gt-del-col').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTableCol(); setTimeout(updateTableHandles, 40); });
   window.addEventListener('scroll', updateTableHandles, true);
   window.addEventListener('resize', updateTableHandles);
+
+  // --- IMAGE ON-CANVAS OVERLAY, SUGGESTION ACCEPT/REJECT & FAST-SCROLL HEADING PILL ---
+  const giOverlay = document.getElementById('gravity-img-overlay');
+  const gsCard = document.getElementById('gravity-sug-card');
+  const fastPill = document.getElementById('gravity-fast-pill');
+  let activeSugEl = null;
+  let fastTimer = null;
+
+  function updateImageOverlay() {
+    const editable = editor.getAttribute('contenteditable') === 'true';
+    if (!editable || !selectedImg || !editor.contains(selectedImg)) {
+      giOverlay.style.display = 'none';
+      return;
+    }
+    const r = selectedImg.getBoundingClientRect();
+    giOverlay.style.display = 'block';
+    giOverlay.style.left = Math.max(8, Math.min(window.innerWidth - 220, r.left)) + 'px';
+    giOverlay.style.top = Math.max(8, r.top - 36) + 'px';
+  }
+
+  document.getElementById('gi-smaller').addEventListener('mousedown', (e) => {
+    e.preventDefault(); if (!selectedImg) return;
+    const cur = parseInt(selectedImg.style.width || '85', 10);
+    selectedImg.style.width = Math.max(20, cur - 10) + '%'; scheduleSave(); updateImageOverlay();
+  });
+  document.getElementById('gi-larger').addEventListener('mousedown', (e) => {
+    e.preventDefault(); if (!selectedImg) return;
+    const cur = parseInt(selectedImg.style.width || '85', 10);
+    selectedImg.style.width = Math.min(100, cur + 10) + '%'; scheduleSave(); updateImageOverlay();
+  });
+  document.getElementById('gi-rot').addEventListener('mousedown', (e) => {
+    e.preventDefault(); if (!selectedImg) return;
+    const curDeg = parseInt(selectedImg.getAttribute('data-rot') || '0', 10);
+    const nextDeg = (curDeg + 90) % 360;
+    selectedImg.setAttribute('data-rot', String(nextDeg));
+    selectedImg.style.transform = nextDeg ? ('rotate(' + nextDeg + 'deg)') : '';
+    scheduleSave();
+  });
+  document.getElementById('gi-del').addEventListener('mousedown', (e) => {
+    e.preventDefault(); window.GravityEditor.deleteImage(); giOverlay.style.display = 'none';
+  });
+
+  document.getElementById('gs-acc').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    if (activeSugEl && activeSugEl.parentNode) {
+      activeSugEl.replaceWith(document.createTextNode(activeSugEl.textContent));
+      scheduleSave();
+    }
+    activeSugEl = null; gsCard.style.display = 'none';
+  });
+  document.getElementById('gs-rej').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    if (activeSugEl && activeSugEl.parentNode) {
+      activeSugEl.remove();
+      scheduleSave();
+    }
+    activeSugEl = null; gsCard.style.display = 'none';
+  });
+
+  editor.addEventListener('click', (e) => {
+    setTimeout(updateImageOverlay, 20);
+    const sug = e.target.closest ? e.target.closest('ins.gravity-sug') : null;
+    if (sug) { activeSugEl = sug; gsCard.style.display = 'flex'; }
+    else { activeSugEl = null; gsCard.style.display = 'none'; }
+  });
+
+  window.addEventListener('scroll', () => {
+    updateImageOverlay();
+    const heads = Array.from(editor.querySelectorAll('h1, h2, h3'));
+    if (heads.length < 2) return;
+    let current = '';
+    for (const h of heads) {
+      if (h.getBoundingClientRect().top <= 120) current = (h.innerText || '').trim();
+    }
+    if (current) {
+      fastPill.textContent = current;
+      fastPill.style.display = 'block';
+      clearTimeout(fastTimer);
+      fastTimer = setTimeout(() => { fastPill.style.display = 'none'; }, 1400);
+    }
+  }, true);
+
 
   document.addEventListener('selectionchange', () => { emitSelectionState(); updateTableHandles(); });
 
