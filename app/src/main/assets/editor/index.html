@@ -140,7 +140,10 @@
 
   /* --- GRAVITY FEATURE 2: AUTO-FORMAT CODE, CALLOUT & QUOTE CSS --- */
   .gravity-code-wrap { margin: 12px 0; border-radius: 8px; overflow: hidden; border: 1px solid #334155; }
-  .gravity-code-lang { background: #1e293b; color: #93c5fd; font-family: monospace; font-size: 11px; font-weight: 700; padding: 4px 12px; letter-spacing: 0.04em; }
+  .gravity-code-head { display: flex; align-items: center; justify-content: space-between; background: #1e293b; padding: 5px 12px; }
+  .gravity-code-lang { color: #93c5fd; font-family: monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
+  .gravity-code-diag-btn { background: #1a73e8; color: #ffffff; font-family: Arial, sans-serif; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; cursor: pointer; user-select: none; }
+  .gravity-code-diag-btn:active { opacity: 0.8; }
   pre.gravity-code { margin: 0; padding: 12px 14px; background: var(--code-bg); color: var(--code-fg); font-family: "Courier New", monospace; font-size: 10pt; line-height: 1.48; overflow-x: auto; white-space: pre; }
   .gc-kw { color: #93c5fd; font-weight: 600; }
   .gc-str { color: #86efac; }
@@ -190,6 +193,7 @@
     body, #page-wrapper { background: #ffffff !important; padding: 0 !important; }
     #editor { box-shadow: none !important; border: none !important; max-width: 100% !important; }
     .gravity-page-break { border: none; color: transparent; height: 0; margin: 0; }
+    .gravity-code-diag-btn { display: none !important; }
   }
 </style>
 <script src="gravity-latex.js"></script>
@@ -280,6 +284,26 @@
   });
 
   editor.addEventListener('click', (e) => {
+    if (e.target && e.target.classList && e.target.classList.contains('gravity-code-diag-btn')) {
+      const wrap = e.target.closest('.gravity-code-wrap');
+      const pre = wrap ? wrap.querySelector('pre.gravity-code') : null;
+      if (wrap && pre && window.GravityDiagram) {
+        const lang = e.target.getAttribute('data-lang') || 'Auto';
+        const rawCode = pre.innerText || pre.textContent || '';
+        const res = window.GravityDiagram.buildDiagramBlock(rawCode, lang, true);
+        const temp = document.createElement('div');
+        temp.innerHTML = res.html;
+        const newCard = temp.firstElementChild;
+        if (wrap.nextElementSibling && wrap.nextElementSibling.classList.contains('gravity-diagram-card')) {
+          wrap.nextElementSibling.replaceWith(newCard);
+        } else {
+          wrap.parentNode.insertBefore(newCard, wrap.nextSibling);
+        }
+        scheduleSave();
+        notifyBridge('onSmartToolResult', 'Diagram added below ' + res.lang + ' code block (' + res.nodeCount + ' nodes)');
+      }
+      return;
+    }
     if (selectedImg && e.target !== selectedImg) {
       selectedImg.classList.remove('gravity-img-selected');
       selectedImg = null;
