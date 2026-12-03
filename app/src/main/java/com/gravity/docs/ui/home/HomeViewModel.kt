@@ -106,6 +106,10 @@ class HomeViewModel(
         viewModelScope.launch { settingsStore.setCreateWordFiles(enabled) }
     }
 
+    fun setAppLock(enabled: Boolean, pin: String? = null) {
+        viewModelScope.launch { settingsStore.setAppLock(enabled, pin) }
+    }
+
     fun setAutoSnapshot(enabled: Boolean) {
         viewModelScope.launch { settingsStore.setAutoSnapshot(enabled) }
     }
