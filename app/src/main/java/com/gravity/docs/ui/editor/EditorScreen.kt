@@ -95,6 +95,7 @@ fun EditorScreen(
     var showFormatSheet by remember { mutableStateOf(false) }
     var showSmartSheet by remember { mutableStateOf(false) }
     var latexEditDialogState by remember { mutableStateOf<LatexEditRequest?>(null) }
+    var showCodeDiagramDialog by remember { mutableStateOf(false) }
     var showInsertSheet by remember { mutableStateOf(false) }
     var showMoreSheet by remember { mutableStateOf(false) }
     var showOutlineSheet by remember { mutableStateOf(false) }
@@ -297,6 +298,7 @@ fun EditorScreen(
                 viewModel.createManualSnapshot("Before Magic Clean")
                 viewModel.controller.magicCleanAndLatex()
             },
+            onOpenCodeDiagram = { showCodeDiagramDialog = true },
             onOpenInsertLatex = {
                 latexEditDialogState = LatexEditRequest()
             },
@@ -314,6 +316,16 @@ fun EditorScreen(
                 viewModel.controller.insertOrUpdateLatex(id, latex, display)
             },
             onDismiss = { latexEditDialogState = null }
+        )
+    }
+
+
+    if (showCodeDiagramDialog) {
+        CodeToDiagramDialog(
+            onGenerate = { code, lang, includeMermaid ->
+                viewModel.controller.insertCodeDiagram(code, lang, includeMermaid)
+            },
+            onDismiss = { showCodeDiagramDialog = false }
         )
     }
 
