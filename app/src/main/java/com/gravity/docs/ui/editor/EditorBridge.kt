@@ -177,6 +177,15 @@ class EditorController {
     fun deleteTableCol() = eval("window.GravityEditor && window.GravityEditor.deleteTableCol();")
     fun deleteTable() = eval("window.GravityEditor && window.GravityEditor.deleteTable();")
     fun adjustRowHeight(deltaPx: Int) = eval("window.GravityEditor && window.GravityEditor.adjustRowHeight($deltaPx);")
+    fun insertRowRelative(dir: Int) = eval("window.GravityEditor && window.GravityEditor.insertRowRelative($dir);")
+    fun insertColRelative(dir: Int) = eval("window.GravityEditor && window.GravityEditor.insertColRelative($dir);")
+    fun mergeCellRight() = eval("window.GravityEditor && window.GravityEditor.mergeCellRight();")
+    fun mergeCellDown() = eval("window.GravityEditor && window.GravityEditor.mergeCellDown();")
+    fun unmergeCell() = eval("window.GravityEditor && window.GravityEditor.unmergeCell();")
+    fun adjustColWidth(deltaPx: Int) = eval("window.GravityEditor && window.GravityEditor.adjustColWidth($deltaPx);")
+    fun distributeColumns() = eval("window.GravityEditor && window.GravityEditor.distributeColumns();")
+    fun setCellBgColor(hex: String) = eval("window.GravityEditor && window.GravityEditor.setCellBgColor(${q(hex)});")
+    fun setTableBorder(colorHex: String, widthPx: Int) = eval("window.GravityEditor && window.GravityEditor.setTableBorder(${q(colorHex)}, $widthPx);")
 
     fun styleImage(borderColor: String, borderWidthPx: Int, borderStyle: String, widthPct: Int) =
         eval("window.GravityEditor && window.GravityEditor.styleImage(${q(borderColor)}, $borderWidthPx, ${q(borderStyle)}, $widthPct);")
