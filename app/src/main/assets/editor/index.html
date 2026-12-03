@@ -195,6 +195,56 @@
     overflow-x: auto;
   }
 
+
+  /* --- EXACT GOOGLE DOCS ON-CANVAS TABLE HANDLES (OUTSIDE #editor -> ZERO SAVED CLUTTER) --- */
+  #gravity-table-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 50;
+    display: none;
+  }
+  .gt-handle-btn {
+    position: fixed;
+    pointer-events: auto;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: #1a73e8;
+    color: #ffffff;
+    font-family: Arial, sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 26px;
+    text-align: center;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+    cursor: pointer;
+    user-select: none;
+  }
+  .gt-mini-bar {
+    position: fixed;
+    pointer-events: auto;
+    display: flex;
+    gap: 4px;
+    background: #0f172a;
+    color: #ffffff;
+    padding: 4px 6px;
+    border-radius: 16px;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    user-select: none;
+  }
+  .gt-mini-bar span {
+    padding: 3px 7px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .gt-mini-bar span:active { background: #1a73e8; }
+  .gt-mini-bar span.gt-del { color: #fca5a5; }
+
   @media print {
     body, #page-wrapper { background: #ffffff !important; padding: 0 !important; }
     #editor { box-shadow: none !important; border: none !important; max-width: 100% !important; }
@@ -209,6 +259,17 @@
 <body>
   <div id="page-wrapper">
     <div id="editor" contenteditable="false" spellcheck="true"><p><br></p></div>
+  </div>
+  <div id="gravity-table-overlay">
+    <div id="gt-add-row" class="gt-handle-btn" title="Add row">+</div>
+    <div id="gt-add-col" class="gt-handle-btn" title="Add column">+</div>
+    <div id="gt-mini-bar" class="gt-mini-bar">
+      <span id="gt-row-above">+Row ↑</span>
+      <span id="gt-col-left">+Col ←</span>
+      <span id="gt-merge-r">Merge →</span>
+      <span id="gt-del-row" class="gt-del">Del Row</span>
+      <span id="gt-del-col" class="gt-del">Del Col</span>
+    </div>
   </div>
 
 <script>
@@ -338,7 +399,55 @@
     }
   });
 
-  document.addEventListener('selectionchange', () => emitSelectionState());
+
+  // --- EXACT GOOGLE DOCS ON-CANVAS TABLE HANDLES ---
+  const gtOverlay = document.getElementById('gravity-table-overlay');
+  const gtAddRow = document.getElementById('gt-add-row');
+  const gtAddCol = document.getElementById('gt-add-col');
+  const gtMiniBar = document.getElementById('gt-mini-bar');
+  let activeTableCell = null;
+
+  function updateTableHandles() {
+    if (!gtOverlay) return;
+    const editable = editor.getAttribute('contenteditable') === 'true';
+    const sel = window.getSelection();
+    const anchor = sel && sel.anchorNode ? sel.anchorNode : null;
+    const cell = editable ? (getClosestTag(anchor, 'td') || getClosestTag(anchor, 'th')) : null;
+    const table = cell ? getClosestTag(cell, 'table') : null;
+    if (!table || !cell) {
+      gtOverlay.style.display = 'none';
+      activeTableCell = null;
+      return;
+    }
+    activeTableCell = cell;
+    const rect = table.getBoundingClientRect();
+    if (rect.bottom < 0 || rect.top > window.innerHeight) {
+      gtOverlay.style.display = 'none';
+      return;
+    }
+    gtOverlay.style.display = 'block';
+    // Bottom-left '+' handle (Add Row)
+    gtAddRow.style.left = Math.max(6, rect.left - 4) + 'px';
+    gtAddRow.style.top = Math.min(window.innerHeight - 36, rect.bottom + 4) + 'px';
+    // Top-right '+' handle (Add Column)
+    gtAddCol.style.left = Math.min(window.innerWidth - 34, rect.right - 12) + 'px';
+    gtAddCol.style.top = Math.max(6, rect.top - 12) + 'px';
+    // Quick contextual pill above table
+    gtMiniBar.style.left = Math.max(8, Math.min(window.innerWidth - 280, rect.left)) + 'px';
+    gtMiniBar.style.top = Math.max(6, rect.top - 34) + 'px';
+  }
+
+  gtAddRow.addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.addTableRow(); setTimeout(updateTableHandles, 40); });
+  gtAddCol.addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.addTableCol(); setTimeout(updateTableHandles, 40); });
+  document.getElementById('gt-row-above').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.insertRowRelative(-1); setTimeout(updateTableHandles, 40); });
+  document.getElementById('gt-col-left').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.insertColRelative(-1); setTimeout(updateTableHandles, 40); });
+  document.getElementById('gt-merge-r').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.mergeCellRight(); setTimeout(updateTableHandles, 40); });
+  document.getElementById('gt-del-row').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTableRow(); setTimeout(updateTableHandles, 40); });
+  document.getElementById('gt-del-col').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTableCol(); setTimeout(updateTableHandles, 40); });
+  window.addEventListener('scroll', updateTableHandles, true);
+  window.addEventListener('resize', updateTableHandles);
+
+  document.addEventListener('selectionchange', () => { emitSelectionState(); updateTableHandles(); });
 
   window.GravityEditor = {
     setHtml(html) {
@@ -349,6 +458,7 @@
     setEditable(enabled) {
       editor.setAttribute('contenteditable', enabled ? 'true' : 'false');
       if (enabled) editor.focus();
+      updateTableHandles();
     },
     setSuggestingMode(enabled) { suggestingMode = !!enabled; },
     applyPageSetup(isPageless, printLayout, orientation, pageColorHex) {
@@ -450,6 +560,120 @@
       tr.style.height = Math.max(24, parseInt(tr.style.height || '32', 10) + deltaPx) + 'px';
       scheduleSave();
     },
+    insertRowRelative(dir) {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      const tr = cell ? cell.parentElement : null;
+      if (!tr) return;
+      const newTr = tr.cloneNode(true);
+      newTr.querySelectorAll('td,th').forEach(c => { c.innerHTML = '<br>'; c.removeAttribute('colspan'); c.removeAttribute('rowspan'); });
+      tr.parentElement.insertBefore(newTr, dir < 0 ? tr : tr.nextSibling);
+      scheduleSave(); updateTableHandles();
+    },
+    insertColRelative(dir) {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      const table = cell ? getClosestTag(cell, 'table') : null;
+      if (!cell || !table) return;
+      const idx = cell.cellIndex;
+      table.querySelectorAll('tr').forEach(tr => {
+        const ref = tr.cells[idx] || null;
+        const td = document.createElement(ref && ref.tagName === 'TH' ? 'th' : 'td');
+        td.innerHTML = '<br>';
+        if (dir < 0 && ref) tr.insertBefore(td, ref);
+        else if (ref && ref.nextSibling) tr.insertBefore(td, ref.nextSibling);
+        else tr.appendChild(td);
+      });
+      scheduleSave(); updateTableHandles();
+    },
+    mergeCellRight() {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      if (!cell || !cell.nextElementSibling) { notifyBridge('onSmartToolResult', 'No cell on the right to merge'); return; }
+      const next = cell.nextElementSibling;
+      const c1 = parseInt(cell.getAttribute('colspan') || '1', 10);
+      const c2 = parseInt(next.getAttribute('colspan') || '1', 10);
+      const nextText = (next.innerText || '').trim();
+      if (nextText) cell.innerHTML += ' ' + next.innerHTML;
+      cell.setAttribute('colspan', String(c1 + c2));
+      next.remove();
+      scheduleSave(); updateTableHandles();
+    },
+    mergeCellDown() {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      if (!cell) return;
+      const tr = cell.parentElement;
+      const nextTr = tr ? tr.nextElementSibling : null;
+      const below = nextTr ? nextTr.cells[cell.cellIndex] : null;
+      if (!below) { notifyBridge('onSmartToolResult', 'No cell below to merge'); return; }
+      const r1 = parseInt(cell.getAttribute('rowspan') || '1', 10);
+      const r2 = parseInt(below.getAttribute('rowspan') || '1', 10);
+      const belowText = (below.innerText || '').trim();
+      if (belowText) cell.innerHTML += '<br>' + below.innerHTML;
+      cell.setAttribute('rowspan', String(r1 + r2));
+      below.remove();
+      scheduleSave(); updateTableHandles();
+    },
+    unmergeCell() {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      if (!cell) return;
+      const cs = parseInt(cell.getAttribute('colspan') || '1', 10);
+      const rs = parseInt(cell.getAttribute('rowspan') || '1', 10);
+      if (cs <= 1 && rs <= 1) { notifyBridge('onSmartToolResult', 'Cell is not merged'); return; }
+      cell.removeAttribute('colspan');
+      cell.removeAttribute('rowspan');
+      for (let i = 1; i < cs; i++) {
+        const td = document.createElement('td');
+        td.innerHTML = '<br>';
+        cell.parentElement.insertBefore(td, cell.nextSibling);
+      }
+      if (rs > 1) {
+        let row = cell.parentElement.nextElementSibling;
+        for (let r = 1; r < rs && row; r++) {
+          for (let c = 0; c < cs; c++) {
+            const td = document.createElement('td');
+            td.innerHTML = '<br>';
+            row.insertBefore(td, row.cells[cell.cellIndex] || null);
+          }
+          row = row.nextElementSibling;
+        }
+      }
+      scheduleSave(); updateTableHandles();
+    },
+    adjustColWidth(deltaPx) {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      const table = cell ? getClosestTag(cell, 'table') : null;
+      if (!cell || !table) return;
+      const idx = cell.cellIndex;
+      const curW = cell.getBoundingClientRect().width || 100;
+      const nextW = Math.max(48, Math.round(curW + deltaPx));
+      table.querySelectorAll('tr').forEach(tr => {
+        if (tr.cells[idx]) tr.cells[idx].style.width = nextW + 'px';
+      });
+      scheduleSave(); updateTableHandles();
+    },
+    distributeColumns() {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      const table = cell ? getClosestTag(cell, 'table') : null;
+      if (!table) return;
+      table.querySelectorAll('td,th').forEach(c => c.style.width = '');
+      scheduleSave(); updateTableHandles();
+    },
+    setCellBgColor(hex) {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      if (!cell) return;
+      cell.style.backgroundColor = hex === 'transparent' ? '' : hex;
+      scheduleSave();
+    },
+    setTableBorder(colorHex, widthPx) {
+      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      const table = cell ? getClosestTag(cell, 'table') : null;
+      if (!table) return;
+      table.querySelectorAll('td,th').forEach(c => {
+        c.style.borderWidth = widthPx + 'px';
+        c.style.borderStyle = widthPx > 0 ? 'solid' : 'none';
+        if (colorHex) c.style.borderColor = colorHex;
+      });
+      scheduleSave();
+    },
+
     styleImage(borderColor, borderWidthPx, borderStyle, widthPct) {
       if (!selectedImg) return;
       if (borderColor) selectedImg.style.borderColor = borderColor;
