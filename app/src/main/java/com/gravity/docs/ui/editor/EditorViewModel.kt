@@ -149,6 +149,7 @@ class EditorViewModel(
     fun triggerAtMenu() { _atTriggerSignal.value = true }
     fun consumeAtTrigger() { _atTriggerSignal.value = false }
     fun clearStatusMessage() { _statusMessage.value = null }
+    fun postSmartMessage(msg: String) { _statusMessage.value = msg }
 
     fun changeFontSize(delta: Int) {
         val next = (_fontSizePt.value + delta).coerceIn(8, 72)
