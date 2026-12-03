@@ -65,6 +65,12 @@ class DocumentRepository(
         dao.updateDocument(doc.copy(title = clean, updatedAt = System.currentTimeMillis()))
     }
 
+    suspend fun moveDocumentToFolder(docId: String, folderName: String) {
+        val doc = dao.getDocumentById(docId) ?: return
+        val clean = folderName.trim().ifEmpty { "My Gravity" }
+        dao.updateDocument(doc.copy(folderName = clean, updatedAt = System.currentTimeMillis()))
+    }
+
     suspend fun toggleStar(docId: String) {
         val doc = dao.getDocumentById(docId) ?: return
         dao.updateDocument(doc.copy(isStarred = !doc.isStarred))
