@@ -1,7 +1,9 @@
 package com.gravity.docs.ui.editor
 
 import android.annotation.SuppressLint
+import android.graphics.Bitmap
 import android.util.Base64
+import java.io.ByteArrayOutputStream
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -131,6 +133,19 @@ fun EditorScreen(
                     val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
                     viewModel.controller.insertImage("data:$mime;base64,$b64")
                 }
+            }
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicturePreview()
+    ) { bitmap ->
+        if (bitmap != null) {
+            runCatching {
+                val baos = ByteArrayOutputStream()
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, baos)
+                val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                viewModel.controller.insertImage("data:image/jpeg;base64,$b64")
             }
         }
     }
@@ -366,6 +381,7 @@ fun EditorScreen(
             onInsertImageFromPhotos = {
                 photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             },
+            onInsertImageFromCamera = { cameraLauncher.launch(null) },
             onInsertTable = { showTableDialog = true },
             onInsertHorizontalLine = { viewModel.controller.insertHorizontalLine() },
             onInsertPageBreak = { viewModel.controller.insertPageBreak() },
@@ -439,6 +455,8 @@ fun EditorScreen(
         CommentsBottomSheet(
             comments = comments,
             onAddComment = viewModel::addComment,
+            onReplyComment = viewModel::replyToComment,
+            onEditComment = viewModel::editComment,
             onToggleResolve = viewModel::toggleResolveComment,
             onDeleteComment = viewModel::deleteComment,
             onDismiss = { showCommentsSheet = false }
