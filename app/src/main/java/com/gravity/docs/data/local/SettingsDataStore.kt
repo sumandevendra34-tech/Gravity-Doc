@@ -22,7 +22,9 @@ data class UserSettings(
     val isGridView: Boolean = false,
     val sortOrder: SortOrder = SortOrder.LAST_OPENED,
     val createWordFiles: Boolean = false,
-    val autoSnapshotOnExit: Boolean = true
+    val autoSnapshotOnExit: Boolean = true,
+    val appLockEnabled: Boolean = false,
+    val appLockPin: String = ""
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -32,6 +34,8 @@ class SettingsDataStore(private val context: Context) {
         val SORT_ORDER = stringPreferencesKey("sort_order")
         val CREATE_WORD_FILES = booleanPreferencesKey("create_word_files")
         val AUTO_SNAPSHOT = booleanPreferencesKey("auto_snapshot")
+        val APP_LOCK_ENABLED = booleanPreferencesKey("app_lock_enabled")
+        val APP_LOCK_PIN = stringPreferencesKey("app_lock_pin")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -44,7 +48,9 @@ class SettingsDataStore(private val context: Context) {
                 SortOrder.valueOf(prefs[Keys.SORT_ORDER] ?: SortOrder.LAST_OPENED.name)
             }.getOrDefault(SortOrder.LAST_OPENED),
             createWordFiles = prefs[Keys.CREATE_WORD_FILES] ?: false,
-            autoSnapshotOnExit = prefs[Keys.AUTO_SNAPSHOT] ?: true
+            autoSnapshotOnExit = prefs[Keys.AUTO_SNAPSHOT] ?: true,
+            appLockEnabled = prefs[Keys.APP_LOCK_ENABLED] ?: false,
+            appLockPin = prefs[Keys.APP_LOCK_PIN] ?: ""
         )
     }
 
@@ -66,5 +72,12 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun setAutoSnapshot(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_SNAPSHOT] = enabled }
+    }
+
+    suspend fun setAppLock(enabled: Boolean, pin: String? = null) {
+        context.dataStore.edit {
+            it[Keys.APP_LOCK_ENABLED] = enabled
+            if (pin != null) it[Keys.APP_LOCK_PIN] = pin
+        }
     }
 }
