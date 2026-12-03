@@ -18,6 +18,7 @@ class DocumentRepository(
     fun observeStarred(): Flow<List<DocumentEntity>> = dao.observeStarredDocuments()
     fun observeTrash(): Flow<List<DocumentEntity>> = dao.observeTrashedDocuments()
     fun search(query: String): Flow<List<DocumentEntity>> = dao.searchDocuments(query)
+    fun observeBacklinks(docId: String): Flow<List<DocumentEntity>> = dao.observeBacklinks(docId)
     fun observeDocument(id: String): Flow<DocumentEntity?> = dao.observeDocumentById(id)
     fun observeTabs(documentId: String): Flow<List<DocumentTabEntity>> = dao.observeTabsForDocument(documentId)
     fun observeComments(documentId: String): Flow<List<CommentEntity>> = dao.observeComments(documentId)
