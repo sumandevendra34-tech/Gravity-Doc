@@ -318,6 +318,15 @@
     return `<span class="${cls}" data-glx-id="${id}" data-latex="${escHtml(rawLatex)}" data-display="${isDisplay ? '1' : '0'}" contenteditable="false">${rendered}</span>`;
   }
 
+  function isLikelyCurrency(raw) {
+    if (!raw) return true;
+    // Obsidian/Pandoc rule: inline $...$ cannot start or end with whitespace
+    if (/^\s|\s$/.test(raw)) return true;
+    // Currency like "$10 to $20" or "$50 per month" (starts with digits, has words, no math commands/ops)
+    if (/^\d[\d,.]*\s+[a-zA-Z]/.test(raw) && !/[\\^_=+*/<>]/.test(raw)) return true;
+    return false;
+  }
+
   // Convert all delimited & bare LaTeX inside a root DOM element
   function convertAllInElement(rootEl) {
     let count = 0;
@@ -357,6 +366,12 @@
           frag.appendChild(document.createTextNode(val.slice(lastIdx, match.index)));
         }
         const isDisplay = !!(match[1] || match[2] || match[4]);
+        const isInlineDollar = !!match[5];
+        if (isInlineDollar && isLikelyCurrency(match[5])) {
+          frag.appendChild(document.createTextNode(match[0]));
+          lastIdx = MASTER_RE.lastIndex;
+          continue;
+        }
         const rawLatex = (match[1] || match[2] || match[3] || match[4] || match[5] || match[6] || match[7] || '').trim();
         if (rawLatex) {
           const temp = document.createElement('span');
