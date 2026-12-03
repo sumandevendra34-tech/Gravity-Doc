@@ -132,6 +132,13 @@ class HomeViewModel(
         }
     }
 
+    fun moveDocumentToFolder(docId: String, folderName: String) {
+        viewModelScope.launch {
+            repository.moveDocumentToFolder(docId, folderName)
+            _statusMessage.value = "Moved to $folderName"
+        }
+    }
+
     fun toggleStar(docId: String) {
         viewModelScope.launch { repository.toggleStar(docId) }
     }
