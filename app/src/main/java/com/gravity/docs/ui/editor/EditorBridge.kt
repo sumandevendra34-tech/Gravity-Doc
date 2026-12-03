@@ -53,7 +53,10 @@ class EditorJsBridge(
     private val onFindResultsCallback: (FindResultState) -> Unit,
     private val onAtTriggerCallback: () -> Unit,
     private val onSmartToolResultCallback: (String) -> Unit = {},
-    private val onEditLatexRequestedCallback: (LatexEditRequest) -> Unit = {}
+    private val onEditLatexRequestedCallback: (LatexEditRequest) -> Unit = {},
+    private val onSlashTriggerCallback: () -> Unit = {},
+    private val onWikiTriggerCallback: () -> Unit = {},
+    private val onOpenWikiLinkCallback: (String) -> Unit = {}
 ) {
     @JavascriptInterface
     fun onContentChanged(html: String) = onContentChangedCallback(html)
@@ -123,6 +126,15 @@ class EditorJsBridge(
     fun onAtTrigger(unused: String) = onAtTriggerCallback()
 
     @JavascriptInterface
+    fun onSlashTrigger(unused: String) = onSlashTriggerCallback()
+
+    @JavascriptInterface
+    fun onWikiTrigger(unused: String) = onWikiTriggerCallback()
+
+    @JavascriptInterface
+    fun onOpenWikiLink(docId: String) = onOpenWikiLinkCallback(docId)
+
+    @JavascriptInterface
     fun onSmartToolResult(message: String) = onSmartToolResultCallback(message)
 
     @JavascriptInterface
@@ -167,6 +179,8 @@ class EditorController {
     fun setListStyle(ordered: Boolean, styleType: String) =
         eval("window.GravityEditor && window.GravityEditor.setListStyle($ordered, ${q(styleType)});")
     fun insertChecklist() = eval("window.GravityEditor && window.GravityEditor.insertChecklist();")
+    fun insertWikiLink(docId: String, docTitle: String) = eval("window.GravityEditor && window.GravityEditor.insertWikiLink(${q(docId)}, ${q(docTitle)});")
+    fun consumeSlashChar() = eval("window.GravityEditor && window.GravityEditor.consumeSlashChar();")
 
     fun insertLink(text: String, url: String) = eval("window.GravityEditor && window.GravityEditor.insertLink(${q(text)}, ${q(url)});")
     fun insertImage(dataUrl: String) = eval("window.GravityEditor && window.GravityEditor.insertImage(${q(dataUrl)});")
