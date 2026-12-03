@@ -369,7 +369,9 @@ fun HomeScreen(
                         }
                     }
 
-                    Spacer(Modifier.width(8.dp))
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Default.Settings, contentDescription = "App Settings")
+                    }
                     Box(
                         modifier = Modifier
                             .size(36.dp)
@@ -484,11 +486,30 @@ fun HomeScreen(
                         }
                     }
 
-                    IconButton(onClick = { viewModel.toggleGridView() }) {
-                        Icon(
-                            imageVector = if (settings.isGridView) Icons.Default.ViewList else Icons.Default.GridView,
-                            contentDescription = "Toggle list or grid view"
-                        )
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(2.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(if (!settings.isGridView) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .clickable { if (settings.isGridView) viewModel.toggleGridView() }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Default.ViewList, contentDescription = "List view", modifier = Modifier.size(18.dp))
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(if (settings.isGridView) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .clickable { if (!settings.isGridView) viewModel.toggleGridView() }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            ) {
+                                Icon(Icons.Default.GridView, contentDescription = "Grid view", modifier = Modifier.size(18.dp))
+                            }
+                        }
                     }
                 }
 
@@ -520,7 +541,7 @@ fun HomeScreen(
                     }
                 } else if (settings.isGridView) {
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
+                        columns = GridCells.Adaptive(minSize = 155.dp),
                         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
