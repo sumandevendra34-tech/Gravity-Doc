@@ -39,6 +39,7 @@
     if (/^\s*(SELECT|INSERT|UPDATE|DELETE|CREATE TABLE)\b/im.test(joined)) return 'SQL';
     if (/(^#!\/bin\/|^\s*(sudo|apt|npm|pip|git|mkdir|cd)\s+)/m.test(joined)) return 'Bash';
     if (/<\/?(div|span|html|body|script|style|head)\b/i.test(joined)) return 'HTML';
+    if (/^[.#@a-zA-Z][\w\-:.#>\s,*+~]*\{\s*$/m.test(joined) && /[a-z-]+\s*:\s*[^;]+;/m.test(joined)) return 'CSS';
     if (/^\s*[\{\[]/.test(joined) && /"\w+"\s*:/.test(joined)) return 'JSON';
     return 'Code';
   }
@@ -52,6 +53,8 @@
     if (/^[\}\]\);]+$/.test(t)) return true;
     if (/^\s{2,}[a-zA-Z_]\w*\s*[=:(]/.test(line) && !/[.?!]$/.test(t)) return true;
     if (/^<\/?[a-zA-Z][\w-]*(\s+[^>]*)?>$/.test(t)) return true;
+    if (/^([.#@][a-zA-Z_-][\w\-:.#>\s,*+~]*|[a-z]{1,12})\s*\{\s*$/.test(t)) return true;
+    if (/^[a-z-]+\s*:\s*[^;]+;\s*$/.test(t)) return true;
     return false;
   }
 
@@ -105,13 +108,17 @@
   }
 
   function autoFormatElement(rootEl) {
-    // Preserve any already-rendered math equations via placeholders
-    const mathPlaceholders = [];
+    // Preserve ALL existing rich blocks (LaTeX, Diagrams, LLM Designs, Code Boxes, Images)
+    const keptBlocks = [];
     const clone = rootEl.cloneNode(true);
-    clone.querySelectorAll('.gravity-math').forEach(el => {
-      const token = `@@GLX_TOKEN_${mathPlaceholders.length}@@`;
-      mathPlaceholders.push(el.outerHTML);
-      el.replaceWith(document.createTextNode(token));
+    const keepSelector = '.gravity-diagram-card, .gravity-rendered-design, .gravity-code-wrap, .gravity-math, img';
+    clone.querySelectorAll(keepSelector).forEach(el => {
+      // Skip nested matches if an ancestor was already replaced
+      if (!el.parentNode || !clone.contains(el)) return;
+      const isInline = el.classList && el.classList.contains('gravity-math-inline');
+      const token = `@@GRAVITY_KEEP_${keptBlocks.length}@@`;
+      keptBlocks.push(el.outerHTML);
+      el.replaceWith(document.createTextNode(isInline ? token : `\n${token}\n`));
     });
 
     // Extract clean plain lines while respecting existing blocks
@@ -142,6 +149,13 @@
         const detected = lang || detectCodeLanguage(codeLines);
         out.push(`<div class="gravity-code-wrap"><div class="gravity-code-head" contenteditable="false"><span class="gravity-code-lang">${esc(detected)}</span><span class="gravity-code-diag-btn" data-lang="${esc(detected)}">Diagram</span></div><pre class="gravity-code"><code>${highlightCode(codeLines.join('\n'), detected)}</code></pre></div>`);
         stats.codeBlocks++;
+        continue;
+      }
+
+      // 1b. Preserved Rich Block Token (Image / Diagram / LLM Design / Code / Display Math)
+      if (/^@@GRAVITY_KEEP_\d+@@$/.test(trimmed)) {
+        out.push(trimmed);
+        i++;
         continue;
       }
 
@@ -270,6 +284,22 @@
         continue;
       }
 
+      // 9b. Obsidian-Style Callout (> [!NOTE], > [!TIP], > [!WARNING], > [!IMPORTANT])
+      const obsMatch = trimmed.match(/^>\s*\[!(NOTE|TIP|WARNING|IMPORTANT|CAUTION|INFO)\]\s*(.*)$/i);
+      if (obsMatch) {
+        const kind = obsMatch[1].toUpperCase();
+        const title = obsMatch[2] ? `${kind}: ${obsMatch[2]}` : kind;
+        const bodyLines = [];
+        i++;
+        while (i < lines.length && /^>\s*/.test(lines[i].trim())) {
+          bodyLines.push(formatInline(lines[i].trim().replace(/^>\s*/, '')));
+          i++;
+        }
+        out.push(`<div class="gravity-callout"><strong>${esc(title)}</strong>${bodyLines.length ? '<br>' + bodyLines.join('<br>') : ''}</div>`);
+        stats.callouts++;
+        continue;
+      }
+
       // 10. Blockquote (> ...)
       if (/^>\s+/.test(trimmed)) {
         const quoteLines = [];
@@ -297,8 +327,8 @@
     }
 
     let finalHtml = out.join('\n') || '<p><br></p>';
-    mathPlaceholders.forEach((mathHtml, idx) => {
-      finalHtml = finalHtml.replace(`@@GLX_TOKEN_${idx}@@`, mathHtml);
+    keptBlocks.forEach((keptHtml, idx) => {
+      finalHtml = finalHtml.replace(`@@GRAVITY_KEEP_${idx}@@`, keptHtml);
     });
 
     const totalChanges = stats.headings + stats.tables + stats.codeBlocks + stats.lists + stats.callouts;
