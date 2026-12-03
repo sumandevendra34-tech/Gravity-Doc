@@ -26,7 +26,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBar
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -55,6 +57,8 @@ fun SettingsScreen(
 
     var showThemeDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
+    var showPinDialog by remember { mutableStateOf(false) }
+    var pinInput by remember { mutableStateOf("") }
 
     val backupCreateLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/zip")
@@ -154,11 +158,39 @@ fun SettingsScreen(
                 modifier = Modifier.clickable { showClearCacheDialog = true }
             )
 
+
+            HorizontalDivider()
+            SectionHeader("Security & Privacy")
+            ListItem(
+                headlineContent = { Text("App Lock (PIN / Biometric)") },
+                supportingContent = { Text(if (settings.appLockEnabled) "Enabled — PIN or Fingerprint required on launch" else "Protect all local ROM docs with PIN or Fingerprint") },
+                trailingContent = {
+                    Switch(
+                        checked = settings.appLockEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && settings.appLockPin.isBlank()) {
+                                pinInput = ""
+                                showPinDialog = true
+                            } else {
+                                viewModel.setAppLock(enabled)
+                            }
+                        }
+                    )
+                }
+            )
+            if (settings.appLockEnabled) {
+                ListItem(
+                    headlineContent = { Text("Change App Lock PIN") },
+                    supportingContent = { Text("Set a 4-digit PIN fallback for biometric unlock") },
+                    modifier = Modifier.clickable { pinInput = ""; showPinDialog = true }
+                )
+            }
+
             HorizontalDivider()
             SectionHeader("About")
             ListItem(
                 headlineContent = { Text("Gravity") },
-                supportingContent = { Text("Version 1.0.0 • 100% Offline On-Device Document Suite") }
+                supportingContent = { Text("Version 2.0.0 • 100% Offline On-Device Document Suite") }
             )
         }
     }
@@ -198,6 +230,35 @@ fun SettingsScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showThemeDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+
+    if (showPinDialog) {
+        AlertDialog(
+            onDismissRequest = { showPinDialog = false },
+            title = { Text("Set 4-digit App PIN") },
+            text = {
+                OutlinedTextField(
+                    value = pinInput,
+                    onValueChange = { if (it.length <= 6 && it.all { c -> c.isDigit() }) pinInput = it },
+                    label = { Text("Enter 4–6 digit PIN") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation()
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = pinInput.length >= 4,
+                    onClick = {
+                        viewModel.setAppLock(true, pinInput)
+                        showPinDialog = false
+                    }
+                ) { Text("Save & Enable") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPinDialog = false }) { Text("Cancel") }
             }
         )
     }
