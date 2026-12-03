@@ -15,6 +15,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Functions
 import androidx.compose.material.icons.filled.Restore
+import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
@@ -44,6 +45,7 @@ fun GravitySmartSheet(
     onConvertAllLatex: () -> Unit,
     onAutoFormat: () -> Unit,
     onMagicBoth: () -> Unit,
+    onOpenCodeDiagram: () -> Unit,
     onOpenInsertLatex: () -> Unit,
     onRevertLatex: () -> Unit,
     onDismiss: () -> Unit
@@ -83,6 +85,13 @@ fun GravitySmartSheet(
                 supportingContent = { Text("Ek tap me dono chalaayein — copy-pasted notes & formulas ke liye best") },
                 leadingContent = { Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) },
                 modifier = Modifier.clickable { onDismiss(); onMagicBoth() }
+            )
+
+            ListItem(
+                headlineContent = { Text("Code → Diagram Generator (Offline)", fontWeight = FontWeight.SemiBold) },
+                supportingContent = { Text("Python, Java, Kotlin, JS ya CSS code ko 100% offline SVG Flowchart + Mermaid (graph TD) me badlein") },
+                leadingContent = { Icon(Icons.Default.AccountTree, null, tint = MaterialTheme.colorScheme.primary) },
+                modifier = Modifier.clickable { onDismiss(); onOpenCodeDiagram() }
             )
 
             HorizontalDivider()
@@ -162,6 +171,95 @@ fun LatexEquationDialog(
                 enabled = latexText.isNotBlank(),
                 onClick = { onSave(initial.id, latexText, isDisplay); onDismiss() }
             ) { Text("Render") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+
+private val SampleCodeMap = listOf(
+    "Python" to """def check_score(score):
+    if score >= 90:
+        return "Grade A"
+    for i in range(3):
+        print(i)
+    return "Done"""",
+    "Java" to """public class Auth {
+    public boolean login(String user) {
+        if (user != null) {
+            System.out.println("Welcome");
+            return true;
+        }
+        return false;
+    }
+}""",
+    "CSS" to """.card {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 16px;
+}
+.card:hover {
+    border-color: #1a73e8;
+}"""
+)
+
+@Composable
+fun CodeToDiagramDialog(
+    onGenerate: (code: String, language: String, includeMermaid: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var codeText by remember { mutableStateOf("") }
+    var selectedLang by remember { mutableStateOf("Auto") }
+    var includeMermaid by remember { mutableStateOf(true) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Offline Code → Diagram") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("Auto", "Python", "Java", "Kotlin", "JavaScript", "CSS").forEach { lang ->
+                        FilterChip(
+                            selected = selectedLang == lang,
+                            onClick = { selectedLang = lang },
+                            label = { Text(lang) }
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = codeText,
+                    onValueChange = { codeText = it },
+                    label = { Text("Paste Python, Java, Kotlin, JS, or CSS code") },
+                    minLines = 5,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    SampleCodeMap.forEach { (name, sample) ->
+                        FilterChip(
+                            selected = false,
+                            onClick = { codeText = sample; selectedLang = name },
+                            label = { Text("Sample: $name") }
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = includeMermaid, onCheckedChange = { includeMermaid = it })
+                    Text("Include Mermaid (graph TD) syntax below diagram", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = codeText.isNotBlank(),
+                onClick = { onGenerate(codeText, selectedLang, includeMermaid); onDismiss() }
+            ) { Text("Insert Diagram") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
