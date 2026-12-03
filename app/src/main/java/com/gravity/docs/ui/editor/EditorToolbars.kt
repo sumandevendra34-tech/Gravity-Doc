@@ -143,7 +143,7 @@ fun EditorTopActionBar(
                 IconButton(onClick = onUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
                 IconButton(onClick = onRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
                 IconButton(onClick = onOpenFormat) { Icon(Icons.Default.TextFormat, contentDescription = "Format") }
-                Box { IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }; insertDropdownContent() }
+                IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }
             }
             IconButton(onClick = onOpenComments) {
                 Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = "Comments ($commentCount)")
@@ -166,7 +166,7 @@ fun EditorTopActionBar(
                     }
                 }
             }
-            Box { IconButton(onClick = onOpenMore) { Icon(Icons.Default.MoreVert, contentDescription = "More") }; moreDropdownContent() }
+            IconButton(onClick = onOpenMore) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
         }
     )
 }
