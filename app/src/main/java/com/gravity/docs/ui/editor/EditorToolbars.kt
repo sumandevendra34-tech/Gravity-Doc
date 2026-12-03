@@ -26,6 +26,17 @@ import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BorderColor
+import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FormatAlignCenter
+import androidx.compose.material.icons.filled.FormatAlignJustify
+import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
+import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
+import androidx.compose.material.icons.filled.FormatClear
+import androidx.compose.material.icons.filled.FormatStrikethrough
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
@@ -426,5 +437,264 @@ fun DocumentTabsBottomBar(
                 TextButton(onClick = { tabToRename = null }) { Text("Cancel") }
             }
         )
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun TabletTopActionBar(
+    title: String,
+    subtitle: String,
+    onBack: () -> Unit,
+    onRenameClick: () -> Unit,
+    onOpenInsert: () -> Unit,
+    onOpenComments: () -> Unit,
+    onShareExport: () -> Unit,
+    onOpenSmartTools: () -> Unit,
+    onOpenMore: () -> Unit
+) {
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+            }
+        },
+        title = {
+            Column(modifier = Modifier.clickable(onClick = onRenameClick)) {
+                Text(
+                    text = title,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        actions = {
+            IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }
+            IconButton(onClick = onOpenComments) { Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = "Comments") }
+            Surface(
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier
+                    .padding(horizontal = 4.dp)
+                    .clickable(onClick = onShareExport)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        Icons.Default.PersonAdd,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        "Share",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
+            }
+            IconButton(onClick = onOpenSmartTools) {
+                Icon(Icons.Default.AutoAwesome, contentDescription = "Gravity Smart Tools", tint = MaterialTheme.colorScheme.primary)
+            }
+            IconButton(onClick = onOpenMore) {
+                Icon(Icons.Default.MoreVert, contentDescription = "More")
+            }
+        }
+    )
+}
+
+@Composable
+fun TabletSegmentedFormattingBar(
+    state: EditorSelectionState,
+    fontSizePt: Int,
+    isSuggesting: Boolean,
+    controller: EditorController,
+    onChangeFontSize: (Int) -> Unit,
+    onOpenFormatSheet: () -> Unit,
+    onOpenInsertLink: () -> Unit,
+    onToggleMarkups: () -> Unit,
+    isFormatPanelOpen: Boolean,
+    onToggleSuggesting: () -> Unit
+) {
+    var showStyleMenu by remember { mutableStateOf(false) }
+    var showFontMenu by remember { mutableStateOf(false) }
+    var showSizeMenu by remember { mutableStateOf(false) }
+    var showAlignMenu by remember { mutableStateOf(false) }
+    var showModeMenu by remember { mutableStateOf(false) }
+
+    val currentStyleLabel = when (state.blockTag) {
+        "h1" -> "Heading 1"
+        "h2" -> "Heading 2"
+        "h3" -> "Heading 3"
+        "title" -> "Title"
+        else -> "Normal text"
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Group 1: Undo / Redo
+        PillGroup {
+            QuickToggleIcon(Icons.AutoMirrored.Filled.Undo, "Undo", false) { controller.exec("undo") }
+            QuickToggleIcon(Icons.AutoMirrored.Filled.Redo, "Redo", false) { controller.exec("redo") }
+        }
+
+        // Group 2: Style Dropdown
+        Box {
+            PillDropdown(text = currentStyleLabel) { showStyleMenu = true }
+            DropdownMenu(expanded = showStyleMenu, onDismissRequest = { showStyleMenu = false }) {
+                listOf("p" to "Normal text", "title" to "Title", "subtitle" to "Subtitle", "h1" to "Heading 1", "h2" to "Heading 2", "h3" to "Heading 3").forEach { (tag, lbl) ->
+                    DropdownMenuItem(text = { Text(lbl) }, onClick = { controller.applyStyle(tag); showStyleMenu = false })
+                }
+            }
+        }
+
+        // Group 3: Font Dropdown
+        Box {
+            PillDropdown(text = "Arial") { showFontMenu = true }
+            DropdownMenu(expanded = showFontMenu, onDismissRequest = { showFontMenu = false }) {
+                listOf("Arial", "Roboto", "Georgia", "Times New Roman", "Courier New").forEach { f ->
+                    DropdownMenuItem(text = { Text(f) }, onClick = { controller.setFontFamily(f); showFontMenu = false })
+                }
+            }
+        }
+
+        // Group 4: Font Size Dropdown
+        Box {
+            PillDropdown(text = "$fontSizePt") { showSizeMenu = true }
+            DropdownMenu(expanded = showSizeMenu, onDismissRequest = { showSizeMenu = false }) {
+                listOf(9, 10, 11, 12, 14, 16, 18, 24, 32).forEach { sz ->
+                    DropdownMenuItem(text = { Text("$sz pt") }, onClick = {
+                        onChangeFontSize(sz - fontSizePt)
+                        showSizeMenu = false
+                    })
+                }
+            }
+        }
+
+        // Group 5: B I U S TextColor Highlight
+        PillGroup {
+            QuickToggleIcon(Icons.Default.FormatBold, "Bold", state.bold) { controller.exec("bold") }
+            QuickToggleIcon(Icons.Default.FormatItalic, "Italic", state.italic) { controller.exec("italic") }
+            QuickToggleIcon(Icons.Default.FormatUnderlined, "Underline", state.underline) { controller.exec("underline") }
+            QuickToggleIcon(Icons.Default.FormatStrikethrough, "Strikethrough", state.strikethrough) { controller.exec("strikeThrough") }
+            QuickToggleIcon(Icons.Default.FormatColorText, "Text color", false) { onOpenFormatSheet() }
+            QuickToggleIcon(Icons.Default.BorderColor, "Highlight", false) { onOpenFormatSheet() }
+        }
+
+        // Group 6: Alignment Dropdown
+        Box {
+            PillGroup {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { showAlignMenu = true }.padding(horizontal = 6.dp)
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.FormatAlignLeft, contentDescription = "Align", modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
+            DropdownMenu(expanded = showAlignMenu, onDismissRequest = { showAlignMenu = false }) {
+                DropdownMenuItem(text = { Text("Left") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.FormatAlignLeft, null) }, onClick = { controller.exec("justifyLeft"); showAlignMenu = false })
+                DropdownMenuItem(text = { Text("Center") }, leadingIcon = { Icon(Icons.Default.FormatAlignCenter, null) }, onClick = { controller.exec("justifyCenter"); showAlignMenu = false })
+                DropdownMenuItem(text = { Text("Right") }, leadingIcon = { Icon(Icons.AutoMirrored.Filled.FormatAlignRight, null) }, onClick = { controller.exec("justifyRight"); showAlignMenu = false })
+                DropdownMenuItem(text = { Text("Justify") }, leadingIcon = { Icon(Icons.Default.FormatAlignJustify, null) }, onClick = { controller.exec("justifyFull"); showAlignMenu = false })
+            }
+        }
+
+        // Group 7: Checklist, Bulleted, Numbered
+        PillGroup {
+            QuickToggleIcon(Icons.Default.CheckBox, "Checklist", false) { controller.insertChecklist() }
+            QuickToggleIcon(Icons.AutoMirrored.Filled.FormatListBulleted, "Bullets", state.unorderedList) { controller.exec("insertUnorderedList") }
+            QuickToggleIcon(Icons.Default.FormatListNumbered, "Numbers", state.orderedList) { controller.exec("insertOrderedList") }
+        }
+
+        // Group 8: Indent Decrease / Increase
+        PillGroup {
+            QuickToggleIcon(Icons.AutoMirrored.Filled.FormatIndentDecrease, "Decrease indent", false) { controller.exec("outdent") }
+            QuickToggleIcon(Icons.AutoMirrored.Filled.FormatIndentIncrease, "Increase indent", false) { controller.exec("indent") }
+        }
+
+        // Group 9: Markups (Draw) & Format (A) Side Panel Pill (exact Google Docs 1000009994.jpg)
+        PillGroup {
+            QuickToggleIcon(Icons.Default.Draw, "Markups", false) { onToggleMarkups() }
+            QuickToggleIcon(Icons.Default.TextFormat, "Format panel", isFormatPanelOpen) { onOpenFormatSheet() }
+            QuickToggleIcon(Icons.Default.Link, "Insert link", false) { onOpenInsertLink() }
+        }
+
+        // Group 10: Editing / Suggesting Mode Pill
+        Box {
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = if (isSuggesting) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                modifier = Modifier.height(38.dp).clickable { showModeMenu = true }
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    if (isSuggesting) {
+                        Spacer(Modifier.width(4.dp))
+                        Text("Suggesting", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                    }
+                    Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
+            DropdownMenu(expanded = showModeMenu, onDismissRequest = { showModeMenu = false }) {
+                DropdownMenuItem(text = { Text("Editing mode") }, onClick = { if (isSuggesting) onToggleSuggesting(); showModeMenu = false })
+                DropdownMenuItem(text = { Text("Suggesting mode") }, onClick = { if (!isSuggesting) onToggleSuggesting(); showModeMenu = false })
+            }
+        }
+    }
+}
+
+@Composable
+private fun PillGroup(content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.height(38.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        ) {
+            content()
+        }
+    }
+}
+
+@Composable
+private fun PillDropdown(text: String, onClick: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.height(38.dp).clickable(onClick = onClick)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp)
+        ) {
+            Text(text, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+            Spacer(Modifier.width(4.dp))
+            Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
+        }
     }
 }
