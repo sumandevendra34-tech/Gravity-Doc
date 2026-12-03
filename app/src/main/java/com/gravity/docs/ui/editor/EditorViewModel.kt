@@ -194,12 +194,14 @@ class EditorViewModel(
 
     fun togglePrintLayout() {
         val doc = document.value ?: return
-        val next = !doc.printLayoutEnabled
+        val nextPrint = !doc.printLayoutEnabled
+        val nextPageless = if (nextPrint) false else doc.isPageless
         viewModelScope.launch {
             repository.updatePageSetup(
-                documentId, doc.isPageless, next, doc.pageOrientation, doc.paperSize, doc.pageColorHex
+                documentId, nextPageless, nextPrint, doc.pageOrientation, doc.paperSize, doc.pageColorHex
             )
-            controller.applyPageSetup(doc.isPageless, next, doc.pageOrientation, doc.pageColorHex, doc.paperSize)
+            controller.applyPageSetup(nextPageless, nextPrint, doc.pageOrientation, doc.pageColorHex, doc.paperSize)
+            _statusMessage.value = if (nextPrint) "Print layout ON" else "Print layout OFF (Pageless flow)"
         }
     }
 
