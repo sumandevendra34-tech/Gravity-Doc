@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Menu
@@ -125,6 +126,8 @@ fun HomeScreen(
     var selectedDocForMenu by remember { mutableStateOf<DocumentEntity?>(null) }
     var docToRename by remember { mutableStateOf<DocumentEntity?>(null) }
     var docToExport by remember { mutableStateOf<DocumentEntity?>(null) }
+    var docToMove by remember { mutableStateOf<DocumentEntity?>(null) }
+    var folderDraft by remember { mutableStateOf("") }
     var renameText by remember { mutableStateOf("") }
 
     val importFileLauncher = rememberLauncherForActivityResult(
@@ -491,13 +494,37 @@ fun HomeScreen(
                         }
                     }
                 } else {
+                    val grouped = remember(documents) {
+                        val now = System.currentTimeMillis()
+                        val dayMs = 86_400_000L
+                        documents.groupBy { d ->
+                            val diff = now - d.updatedAt
+                            when {
+                                diff < dayMs -> "Today"
+                                diff < 2 * dayMs -> "Yesterday"
+                                diff < 7 * dayMs -> "Earlier this week"
+                                else -> "Older"
+                            }
+                        }
+                    }
                     LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
-                        items(documents, key = { it.id }) { doc ->
-                            DocumentListRow(
-                                doc = doc,
-                                onClick = { if (!doc.isTrashed) onOpenDocument(doc.id) },
-                                onMoreClick = { selectedDocForMenu = doc }
-                            )
+                        grouped.forEach { (groupLabel, groupDocs) ->
+                            item(key = "hdr_$groupLabel") {
+                                Text(
+                                    text = groupLabel,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(groupDocs, key = { it.id }) { doc ->
+                                DocumentListRow(
+                                    doc = doc,
+                                    onClick = { if (!doc.isTrashed) onOpenDocument(doc.id) },
+                                    onMoreClick = { selectedDocForMenu = doc }
+                                )
+                            }
                         }
                     }
                 }
@@ -555,6 +582,15 @@ fun HomeScreen(
                         }
                     )
                     ListItem(
+                        headlineContent = { Text("Move to folder") },
+                        leadingContent = { Icon(Icons.Default.DriveFileMove, null) },
+                        modifier = Modifier.clickable {
+                            docToMove = doc
+                            folderDraft = doc.folderName
+                            selectedDocForMenu = null
+                        }
+                    )
+                    ListItem(
                         headlineContent = { Text("Make a copy") },
                         leadingContent = { Icon(Icons.Default.ContentCopy, null) },
                         modifier = Modifier.clickable {
@@ -605,6 +641,33 @@ fun HomeScreen(
             },
             dismissButton = {
                 TextButton(onClick = { docToRename = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+
+    docToMove?.let { doc ->
+        AlertDialog(
+            onDismissRequest = { docToMove = null },
+            title = { Text("Move to folder") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = folderDraft,
+                        onValueChange = { folderDraft = it },
+                        singleLine = true,
+                        label = { Text("Folder name (e.g. Study, Work, Personal)") }
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.moveDocumentToFolder(doc.id, folderDraft)
+                    docToMove = null
+                }) { Text("Move") }
+            },
+            dismissButton = {
+                TextButton(onClick = { docToMove = null }) { Text("Cancel") }
             }
         )
     }
@@ -705,7 +768,7 @@ private fun DocumentListRow(
         },
         supportingContent = {
             Text(
-                text = "Local • $dateStr",
+                text = "${doc.folderName} • $dateStr",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
