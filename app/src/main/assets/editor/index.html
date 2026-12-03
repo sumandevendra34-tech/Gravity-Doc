@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0, user-scalable=yes" />
+<title>Gravity Editor</title>
+<style>
+  :root {
+    --canvas-bg: #eef1f5;
+    --page-bg: #ffffff;
+    --text-color: #1f1f1f;
+    --border-color: #dadce0;
+    --accent: #1a73e8;
+  }
+  body.dark-canvas {
+    --canvas-bg: #131314;
+    --page-bg: #1e1f20;
+    --text-color: #e3e3e3;
+    --border-color: #444746;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--canvas-bg);
+    color: var(--text-color);
+    font-family: Arial, Roboto, -apple-system, sans-serif;
+    font-size: 11pt;
+    line-height: 1.5;
+    min-height: 100vh;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #page-wrapper {
+    width: 100%;
+    padding: 14px 10px 88px;
+    display: flex;
+    justify-content: center;
+  }
+  body.pageless #page-wrapper {
+    padding: 0 0 88px;
+  }
+  #editor {
+    width: 100%;
+    max-width: 816px;
+    min-height: 82vh;
+    background: var(--page-bg);
+    color: var(--text-color);
+    padding: 28px 22px 60px;
+    outline: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
+    border-radius: 3px;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+  }
+  body.pageless #editor {
+    max-width: 100%;
+    box-shadow: none;
+    border-radius: 0;
+    padding: 18px 16px 60px;
+  }
+  body.landscape #editor {
+    max-width: 1056px;
+  }
+  body.print-layout #editor {
+    border: 1px solid var(--border-color);
+  }
+  #editor h1.doc-title { font-size: 24pt; font-weight: 400; margin: 0 0 8px; }
+  #editor p.doc-subtitle { font-size: 14pt; color: #5f6368; margin: 0 0 14px; }
+  #editor h1 { font-size: 20pt; font-weight: 600; margin: 16px 0 8px; }
+  #editor h2 { font-size: 16pt; font-weight: 600; margin: 14px 0 6px; }
+  #editor h3 { font-size: 13.5pt; font-weight: 600; margin: 12px 0 4px; }
+  #editor h4 { font-size: 12pt; font-weight: 600; margin: 10px 0 4px; }
+  #editor h5 { font-size: 11pt; font-weight: 600; margin: 8px 0 4px; }
+  #editor h6 { font-size: 10pt; font-weight: 600; color: #5f6368; margin: 8px 0 4px; }
+  #editor p { margin: 0 0 8px; }
+  #editor a { color: #1a73e8; text-decoration: underline; }
+  #editor hr { border: none; border-top: 1px solid var(--border-color); margin: 16px 0; }
+  #editor table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 12px 0;
+    table-layout: fixed;
+  }
+  #editor td, #editor th {
+    border: 1px solid #9aa0a6;
+    padding: 7px 9px;
+    vertical-align: top;
+    min-width: 48px;
+    min-height: 28px;
+  }
+  #editor img {
+    max-width: 100%;
+    height: auto;
+    display: inline-block;
+    margin: 6px 0;
+    cursor: pointer;
+  }
+  #editor img.gravity-img-selected {
+    outline: 2.5px solid #1a73e8;
+    outline-offset: 2px;
+  }
+  #editor ul.gravity-checklist {
+    list-style: none;
+    padding-left: 4px;
+  }
+  #editor ul.gravity-checklist li {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  #editor ul.gravity-checklist input[type="checkbox"] {
+    margin-top: 4px;
+    width: 16px;
+    height: 16px;
+    accent-color: #1a73e8;
+  }
+  .gravity-page-break {
+    page-break-before: always;
+    break-before: page;
+    border-top: 2px dashed #9aa0a6;
+    margin: 20px 0;
+    padding-top: 4px;
+    text-align: center;
+    font-size: 10px;
+    color: #5f6368;
+    user-select: none;
+  }
+  .gravity-chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 10pt;
+    font-weight: 600;
+    color: #ffffff;
+    margin: 0 2px;
+    user-select: all;
+  }
+  .gravity-footnote-ref {
+    color: #1a73e8;
+    font-size: 8.5pt;
+    vertical-align: super;
+    font-weight: 600;
+  }
+  .gravity-footnotes {
+    margin-top: 28px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+    font-size: 9.5pt;
+    color: #5f6368;
+  }
+  .gravity-page-num {
+    text-align: right;
+    font-size: 9.5pt;
+    color: #5f6368;
+    padding: 4px 0;
+    user-select: none;
+  }
+  ins.gravity-sug {
+    background: rgba(26, 115, 232, 0.16);
+    color: #114b9c;
+    text-decoration: underline;
+    border-radius: 2px;
+    padding: 0 2px;
+  }
+  mark.gravity-find {
+    background: #fde047;
+    color: #000000;
+  }
+  mark.gravity-find.active {
+    background: #fb923c;
+    color: #000000;
+  }
+  @media print {
+    body, #page-wrapper { background: #ffffff !important; padding: 0 !important; }
+    #editor { box-shadow: none !important; border: none !important; max-width: 100% !important; }
+    .gravity-page-break { border: none; color: transparent; height: 0; margin: 0; }
+  }
+</style>
+</head>
+<body>
+  <div id="page-wrapper">
+    <div id="editor" contenteditable="false" spellcheck="true"><p><br></p></div>
+  </div>
+
+<script>
+(function() {
+  const editor = document.getElementById('editor');
+  let saveTimer = null;
+  let suggestingMode = false;
+  let selectedImg = null;
+  let findMarks = [];
+  let findIdx = -1;
+  let footnoteCounter = 0;
+
+  function notifyBridge(fn, payload) {
+    if (window.GravityBridge && typeof window.GravityBridge[fn] === 'function') {
+      window.GravityBridge[fn](payload !== undefined ? String(payload) : '');
+    }
+  }
+
+  function scheduleSave() {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      const clone = editor.cloneNode(true);
+      clone.querySelectorAll('mark.gravity-find').forEach(m => {
+        m.replaceWith(document.createTextNode(m.textContent));
+      });
+      clone.querySelectorAll('img.gravity-img-selected').forEach(img => {
+        img.classList.remove('gravity-img-selected');
+      });
+      notifyBridge('onContentChanged', clone.innerHTML);
+      emitStats();
+    }, 320);
+  }
+
+  function emitStats() {
+    const text = (editor.innerText || '').trim();
+    const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    const chars = text.length;
+    const charsNoSpace = text.replace(/\s+/g, '').length;
+    const selText = (window.getSelection() ? window.getSelection().toString() : '').trim();
+    const selWords = selText ? selText.split(/\s+/).filter(Boolean).length : 0;
+    notifyBridge('onStatsChanged', JSON.stringify({
+      words, chars, charsNoSpace, selWords, selChars: selText.length
+    }));
+  }
+
+  function getClosestTag(node, tagName) {
+    let cur = node && node.nodeType === 3 ? node.parentElement : node;
+    while (cur && cur !== editor) {
+      if (cur.tagName && cur.tagName.toLowerCase() === tagName.toLowerCase()) return cur;
+      cur = cur.parentElement;
+    }
+    return null;
+  }
+
+  function emitSelectionState() {
+    const sel = window.getSelection();
+    const anchor = sel && sel.anchorNode ? sel.anchorNode : null;
+    const inTable = !!getClosestTag(anchor, 'table');
+    const block = getClosestTag(anchor, 'h1') || getClosestTag(anchor, 'h2') ||
+                  getClosestTag(anchor, 'h3') || getClosestTag(anchor, 'h4') ||
+                  getClosestTag(anchor, 'h5') || getClosestTag(anchor, 'h6') ||
+                  getClosestTag(anchor, 'p');
+    const blockTag = block ? block.tagName.toLowerCase() : 'p';
+    const state = {
+      bold: document.queryCommandState('bold'),
+      italic: document.queryCommandState('italic'),
+      underline: document.queryCommandState('underline'),
+      strikethrough: document.queryCommandState('strikeThrough'),
+      superscript: document.queryCommandState('superscript'),
+      subscript: document.queryCommandState('subscript'),
+      unorderedList: document.queryCommandState('insertUnorderedList'),
+      orderedList: document.queryCommandState('insertOrderedList'),
+      inTable: inTable,
+      onImage: !!selectedImg,
+      blockTag: blockTag,
+      selectedText: sel ? sel.toString() : ''
+    };
+    notifyBridge('onSelectionStateChanged', JSON.stringify(state));
+  }
+
+  editor.addEventListener('input', (e) => {
+    if (suggestingMode && e.inputType === 'insertText' && e.data) {
+      // Lightweight suggestion visual marker for newly inserted chunks
+      const sel = window.getSelection();
+      if (sel && sel.anchorNode && !getClosestTag(sel.anchorNode, 'ins')) {
+        document.execCommand('foreColor', false, '#114b9c');
+      }
+    }
+    if (e.data === '@') {
+      notifyBridge('onAtTrigger', '');
+    }
+    scheduleSave();
+    emitSelectionState();
+  });
+
+  editor.addEventListener('click', (e) => {
+    if (selectedImg && e.target !== selectedImg) {
+      selectedImg.classList.remove('gravity-img-selected');
+      selectedImg = null;
+    }
+    if (e.target && e.target.tagName === 'IMG') {
+      selectedImg = e.target;
+      selectedImg.classList.add('gravity-img-selected');
+    }
+    if (e.target && e.target.type === 'checkbox') {
+      if (e.target.checked) e.target.setAttribute('checked', 'checked');
+      else e.target.removeAttribute('checked');
+      scheduleSave();
+    }
+    emitSelectionState();
+  });
+
+  document.addEventListener('selectionchange', () => {
+    emitSelectionState();
+  });
+
+  // --- PUBLIC API CALLED FROM KOTLIN ---
+  window.GravityEditor = {
+    setHtml(html) {
+      editor.innerHTML = html && html.trim() ? html : '<p><br></p>';
+      footnoteCounter = editor.querySelectorAll('.gravity-footnote-ref').length;
+      emitStats();
+      emitSelectionState();
+    },
+    getHtml() {
+      const clone = editor.cloneNode(true);
+      clone.querySelectorAll('mark.gravity-find').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
+      clone.querySelectorAll('img.gravity-img-selected').forEach(i => i.classList.remove('gravity-img-selected'));
+      return clone.innerHTML;
+    },
+    setEditable(enabled) {
+      editor.setAttribute('contenteditable', enabled ? 'true' : 'false');
+      if (enabled) editor.focus();
+    },
+    setSuggestingMode(enabled) {
+      suggestingMode = !!enabled;
+    },
+    applyPageSetup(isPageless, printLayout, orientation, pageColorHex) {
+      document.body.classList.toggle('pageless', !!isPageless);
+      document.body.classList.toggle('print-layout', !!printLayout && !isPageless);
+      document.body.classList.toggle('landscape', orientation === 'LANDSCAPE' && !isPageless);
+      if (pageColorHex && !document.body.classList.contains('dark-canvas')) {
+        editor.style.backgroundColor = pageColorHex;
+      }
+    },
+    setDarkCanvas(isDark, pageColorHex) {
+      document.body.classList.toggle('dark-canvas', !!isDark);
+      editor.style.backgroundColor = isDark ? '' : (pageColorHex || '#ffffff');
+    },
+    exec(cmd, val) {
+      editor.focus();
+      document.execCommand(cmd, false, val !== undefined ? val : null);
+      scheduleSave();
+      emitSelectionState();
+    },
+    applyStyle(styleType) {
+      editor.focus();
+      if (styleType === 'title') {
+        document.execCommand('formatBlock', false, '<h1>');
+        const sel = window.getSelection();
+        const h1 = sel ? getClosestTag(sel.anchorNode, 'h1') : null;
+        if (h1) h1.className = 'doc-title';
+      } else if (styleType === 'subtitle') {
+        document.execCommand('formatBlock', false, '<p>');
+        const sel = window.getSelection();
+        const p = sel ? getClosestTag(sel.anchorNode, 'p') : null;
+        if (p) p.className = 'doc-subtitle';
+      } else {
+        document.execCommand('formatBlock', false, '<' + styleType + '>');
+      }
+      scheduleSave();
+      emitSelectionState();
+    },
+    setFontFamily(font) {
+      editor.focus();
+      document.execCommand('fontName', false, font);
+      scheduleSave();
+    },
+    setFontSizePt(pt) {
+      editor.focus();
+      const sel = window.getSelection();
+      if (sel && !sel.isCollapsed) {
+        const span = document.createElement('span');
+        span.style.fontSize = pt + 'pt';
+        try {
+          const range = sel.getRangeAt(0);
+          range.surroundContents(span);
+        } catch (err) {
+          document.execCommand('insertHTML', false, '<span style="font-size:' + pt + 'pt;">' + sel.toString() + '</span>');
+        }
+      } else {
+        editor.style.fontSize = pt + 'pt';
+      }
+      scheduleSave();
+    },
+    setLineSpacing(spacing) {
+      editor.focus();
+      const sel = window.getSelection();
+      const block = sel ? (getClosestTag(sel.anchorNode, 'p') || getClosestTag(sel.anchorNode, 'div') || editor) : editor;
+      block.style.lineHeight = String(spacing);
+      scheduleSave();
+    },
+    togglePageBreakBefore() {
+      const sel = window.getSelection();
+      const block = sel ? (getClosestTag(sel.anchorNode, 'p') || getClosestTag(sel.anchorNode, 'h1') || getClosestTag(sel.anchorNode, 'h2')) : null;
+      if (block) {
+        block.style.pageBreakBefore = block.style.pageBreakBefore === 'always' ? '' : 'always';
+        scheduleSave();
+      }
+    },
+    setListStyle(ordered, styleType) {
+      editor.focus();
+      document.execCommand(ordered ? 'insertOrderedList' : 'insertUnorderedList', false, null);
+      const sel = window.getSelection();
+      const list = sel ? getClosestTag(sel.anchorNode, ordered ? 'ol' : 'ul') : null;
+      if (list && styleType) list.style.listStyleType = styleType;
+      scheduleSave();
+    },
+    insertChecklist() {
+      editor.focus();
+      document.execCommand('insertHTML', false, '<ul class="gravity-checklist"><li><input type="checkbox"><span>Checklist item</span></li></ul><p><br></p>');
+      scheduleSave();
+    },
+    insertLink(text, url) {
+      editor.focus();
+      const safeUrl = url.startsWith('http://') || url.startsWith('https://') || url.startsWith('mailto:') ? url : 'https://' + url;
+      const label = text || safeUrl;
+      document.execCommand('insertHTML', false, '<a href="' + safeUrl.replace(/"/g, '&quot;') + '">' + label + '</a>&nbsp;');
+      scheduleSave();
+    },
+    insertImage(src) {
+      editor.focus();
+      document.execCommand('insertHTML', false, '<p><img src="' + src + '" style="width:85%;" /></p><p><br></p>');
+      scheduleSave();
+    },
+    insertTable(rows, cols) {
+      editor.focus();
+      let html = '<table>';
+      for (let r = 0; r < rows; r++) {
+        html += '<tr>';
+        for (let c = 0; c < cols; c++) html += '<td><br></td>';
+        html += '</tr>';
+      }
+      html += '</table><p><br></p>';
+      document.execCommand('insertHTML', false, html);
+      scheduleSave();
+    },
+    addTableRow() {
+      const sel = window.getSelection();
+      const tr = sel ? getClosestTag(sel.anchorNode, 'tr') : null;
+      if (!tr) return;
+      const newTr = tr.cloneNode(true);
+      newTr.querySelectorAll('td,th').forEach(cell => cell.innerHTML = '<br>');
+      tr.parentElement.insertBefore(newTr, tr.nextSibling);
+      scheduleSave();
+    },
+    addTableCol() {
+      const sel = window.getSelection();
+      const table = sel ? getClosestTag(sel.anchorNode, 'table') : null;
+      if (!table) return;
+      table.querySelectorAll('tr').forEach(tr => {
+        const td = document.createElement('td');
+        td.innerHTML = '<br>';
+        tr.appendChild(td);
+      });
+      scheduleSave();
+    },
+    deleteTableRow() {
+      const sel = window.getSelection();
+      const tr = sel ? getClosestTag(sel.anchorNode, 'tr') : null;
+      if (tr) { tr.remove(); scheduleSave(); }
+    },
+    deleteTableCol() {
+      const sel = window.getSelection();
+      const td = sel ? (getClosestTag(sel.anchorNode, 'td') || getClosestTag(sel.anchorNode, 'th')) : null;
+      const table = sel ? getClosestTag(sel.anchorNode, 'table') : null;
+      if (!td || !table) return;
+      const colIdx = td.cellIndex;
+      table.querySelectorAll('tr').forEach(tr => {
+        if (tr.cells[colIdx]) tr.deleteCell(colIdx);
+      });
+      scheduleSave();
+    },
+    deleteTable() {
+      const sel = window.getSelection();
+      const table = sel ? getClosestTag(sel.anchorNode, 'table') : null;
+      if (table) { table.remove(); scheduleSave(); }
+    },
+    adjustRowHeight(deltaPx) {
+      const sel = window.getSelection();
+      const tr = sel ? getClosestTag(sel.anchorNode, 'tr') : null;
+      if (!tr) return;
+      const cur = parseInt(tr.style.height || '32', 10);
+      tr.style.height = Math.max(24, cur + deltaPx) + 'px';
+      scheduleSave();
+    },
+    styleImage(borderColor, borderWidthPx, borderStyle, widthPct) {
+      if (!selectedImg) return;
+      if (borderColor) selectedImg.style.borderColor = borderColor;
+      if (borderWidthPx !== null && borderWidthPx !== undefined) {
+        selectedImg.style.borderWidth = borderWidthPx + 'px';
+        selectedImg.style.borderStyle = borderWidthPx > 0 ? (borderStyle || 'solid') : 'none';
+      }
+      if (widthPct) selectedImg.style.width = widthPct + '%';
+      scheduleSave();
+    },
+    resetImage() {
+      if (!selectedImg) return;
+      selectedImg.style.border = 'none';
+      selectedImg.style.width = '85%';
+      selectedImg.style.transform = '';
+      scheduleSave();
+    },
+    deleteImage() {
+      if (!selectedImg) return;
+      selectedImg.remove();
+      selectedImg = null;
+      scheduleSave();
+      emitSelectionState();
+    },
+    insertHorizontalLine() {
+      editor.focus();
+      document.execCommand('insertHTML', false, '<hr><p><br></p>');
+      scheduleSave();
+    },
+    insertPageBreak() {
+      editor.focus();
+      document.execCommand('insertHTML', false, '<div class="gravity-page-break" contenteditable="false">Page Break</div><p><br></p>');
+      scheduleSave();
+    },
+    insertPageNumber(position) {
+      const existing = editor.querySelector('.gravity-page-num');
+      if (existing) existing.remove();
+      const div = document.createElement('div');
+      div.className = 'gravity-page-num';
+      div.setAttribute('contenteditable', 'false');
+      div.textContent = 'Page 1';
+      if (position === 'top') editor.prepend(div);
+      else editor.append(div);
+      scheduleSave();
+    },
+    insertFootnote(noteText) {
+      footnoteCounter++;
+      editor.focus();
+      document.execCommand('insertHTML', false, '<sup class="gravity-footnote-ref">[' + footnoteCounter + ']</sup>');
+      let box = editor.querySelector('.gravity-footnotes');
+      if (!box) {
+        box = document.createElement('div');
+        box.className = 'gravity-footnotes';
+        editor.appendChild(box);
+      }
+      const p = document.createElement('p');
+      p.textContent = '[' + footnoteCounter + '] ' + (noteText || 'Footnote text');
+      box.appendChild(p);
+      scheduleSave();
+    },
+    insertDropdownChip(label, colorHex) {
+      editor.focus();
+      document.execCommand('insertHTML', false, '<span class="gravity-chip" style="background:' + (colorHex || '#1a73e8') + ';">' + label + ' &#9662;</span>&nbsp;');
+      scheduleSave();
+    },
+    extractOutline() {
+      const headings = editor.querySelectorAll('h1, h2, h3, h4, h5, h6');
+      const items = [];
+      headings.forEach((h, i) => {
+        if (!h.id) h.id = 'g-head-' + i;
+        const txt = (h.innerText || '').trim();
+        if (txt) {
+          items.push({ id: h.id, level: parseInt(h.tagName.substring(1), 10), text: txt });
+        }
+      });
+      notifyBridge('onOutlineReady', JSON.stringify(items));
+    },
+    scrollToHeading(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+    clearFind() {
+      findMarks.forEach(m => {
+        if (m.parentNode) m.replaceWith(document.createTextNode(m.textContent));
+      });
+      findMarks = [];
+      findIdx = -1;
+      editor.normalize();
+      notifyBridge('onFindResults', JSON.stringify({ total: 0, current: 0 }));
+    },
+    findText(query) {
+      this.clearFind();
+      if (!query) return;
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) nodes.push(n);
+      const qLower = query.toLowerCase();
+      nodes.forEach(textNode => {
+        const val = textNode.nodeValue;
+        const lower = val.toLowerCase();
+        if (lower.includes(qLower)) {
+          const frag = document.createDocumentFragment();
+          let start = 0;
+          let pos;
+          while ((pos = lower.indexOf(qLower, start)) !== -1) {
+            if (pos > start) frag.appendChild(document.createTextNode(val.slice(start, pos)));
+            const mark = document.createElement('mark');
+            mark.className = 'gravity-find';
+            mark.textContent = val.slice(pos, pos + query.length);
+            frag.appendChild(mark);
+            findMarks.push(mark);
+            start = pos + query.length;
+          }
+          if (start < val.length) frag.appendChild(document.createTextNode(val.slice(start)));
+          textNode.parentNode.replaceChild(frag, textNode);
+        }
+      });
+      if (findMarks.length > 0) {
+        findIdx = 0;
+        findMarks[0].classList.add('active');
+        findMarks[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      notifyBridge('onFindResults', JSON.stringify({ total: findMarks.length, current: findMarks.length ? 1 : 0 }));
+    },
+    findStep(delta) {
+      if (!findMarks.length) return;
+      findMarks[findIdx].classList.remove('active');
+      findIdx = (findIdx + delta + findMarks.length) % findMarks.length;
+      findMarks[findIdx].classList.add('active');
+      findMarks[findIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      notifyBridge('onFindResults', JSON.stringify({ total: findMarks.length, current: findIdx + 1 }));
+    },
+    replaceCurrent(replacement) {
+      if (!findMarks.length || findIdx < 0) return;
+      const target = findMarks[findIdx];
+      target.replaceWith(document.createTextNode(replacement));
+      findMarks.splice(findIdx, 1);
+      if (findMarks.length > 0) {
+        findIdx = findIdx % findMarks.length;
+        findMarks[findIdx].classList.add('active');
+      } else {
+        findIdx = -1;
+      }
+      scheduleSave();
+      notifyBridge('onFindResults', JSON.stringify({ total: findMarks.length, current: findMarks.length ? findIdx + 1 : 0 }));
+    },
+    replaceAll(query, replacement) {
+      this.findText(query);
+      findMarks.forEach(m => m.replaceWith(document.createTextNode(replacement)));
+      findMarks = [];
+      findIdx = -1;
+      editor.normalize();
+      scheduleSave();
+      notifyBridge('onFindResults', JSON.stringify({ total: 0, current: 0 }));
+    }
+  };
+})();
+</script>
+</body>
+</html>
