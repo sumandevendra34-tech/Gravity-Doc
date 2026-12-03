@@ -143,7 +143,7 @@ fun EditorTopActionBar(
                 IconButton(onClick = onUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
                 IconButton(onClick = onRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
                 IconButton(onClick = onOpenFormat) { Icon(Icons.Default.TextFormat, contentDescription = "Format") }
-                IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }
+                Box { IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }; insertDropdownContent() }
             }
             IconButton(onClick = onOpenComments) {
                 Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = "Comments ($commentCount)")
@@ -166,9 +166,7 @@ fun EditorTopActionBar(
                     }
                 }
             }
-            IconButton(onClick = onOpenMore) {
-                Icon(Icons.Default.MoreVert, contentDescription = "More")
-            }
+            Box { IconButton(onClick = onOpenMore) { Icon(Icons.Default.MoreVert, contentDescription = "More") }; moreDropdownContent() }
         }
     )
 }
@@ -452,7 +450,9 @@ fun TabletTopActionBar(
     onOpenComments: () -> Unit,
     onShareExport: () -> Unit,
     onOpenSmartTools: () -> Unit,
-    onOpenMore: () -> Unit
+    onOpenMore: () -> Unit,
+    insertDropdownContent: @Composable () -> Unit = {},
+    moreDropdownContent: @Composable () -> Unit = {}
 ) {
     TopAppBar(
         navigationIcon = {
@@ -477,7 +477,7 @@ fun TabletTopActionBar(
             }
         },
         actions = {
-            IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }
+            Box { IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }; insertDropdownContent() }
             IconButton(onClick = onOpenComments) { Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = "Comments") }
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -508,9 +508,7 @@ fun TabletTopActionBar(
             IconButton(onClick = onOpenSmartTools) {
                 Icon(Icons.Default.AutoAwesome, contentDescription = "Gravity Smart Tools", tint = MaterialTheme.colorScheme.primary)
             }
-            IconButton(onClick = onOpenMore) {
-                Icon(Icons.Default.MoreVert, contentDescription = "More")
-            }
+            Box { IconButton(onClick = onOpenMore) { Icon(Icons.Default.MoreVert, contentDescription = "More") }; moreDropdownContent() }
         }
     )
 }
@@ -570,7 +568,7 @@ fun TabletSegmentedFormattingBar(
         Box {
             PillDropdown(text = "Arial") { showFontMenu = true }
             DropdownMenu(expanded = showFontMenu, onDismissRequest = { showFontMenu = false }) {
-                listOf("Arial", "Roboto", "Georgia", "Times New Roman", "Courier New").forEach { f ->
+                GoogleDocsFonts.forEach { f ->
                     DropdownMenuItem(text = { Text(f) }, onClick = { controller.setFontFamily(f); showFontMenu = false })
                 }
             }
@@ -589,14 +587,42 @@ fun TabletSegmentedFormattingBar(
             }
         }
 
-        // Group 5: B I U S TextColor Highlight
+        // Group 5: B I U S + Separate Anchored Text Colour & Highlight Popups (exact Google Docs 1000010018.jpg)
+        var showTextColorPop by remember { mutableStateOf(false) }
+        var showHighlightPop by remember { mutableStateOf(false) }
+        var curTextHex by remember { mutableStateOf("#000000") }
+        var curHiHex by remember { mutableStateOf("transparent") }
         PillGroup {
             QuickToggleIcon(Icons.Default.FormatBold, "Bold", state.bold) { controller.exec("bold") }
             QuickToggleIcon(Icons.Default.FormatItalic, "Italic", state.italic) { controller.exec("italic") }
             QuickToggleIcon(Icons.Default.FormatUnderlined, "Underline", state.underline) { controller.exec("underline") }
             QuickToggleIcon(Icons.Default.FormatStrikethrough, "Strikethrough", state.strikethrough) { controller.exec("strikeThrough") }
-            QuickToggleIcon(Icons.Default.FormatColorText, "Text color", false) { onOpenFormatSheet() }
-            QuickToggleIcon(Icons.Default.BorderColor, "Highlight", false) { onOpenFormatSheet() }
+            Box {
+                QuickToggleIcon(Icons.Default.FormatColorText, "Text colour", showTextColorPop) { showTextColorPop = true }
+                DropdownMenu(expanded = showTextColorPop, onDismissRequest = { showTextColorPop = false }) {
+                    Column(modifier = Modifier.width(260.dp).padding(12.dp)) {
+                        Text("Text colour", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+                        GoogleDocsColorGridPicker(selectedHex = curTextHex, allowNone = false) { hex ->
+                            curTextHex = hex
+                            controller.exec("foreColor", hex)
+                            showTextColorPop = false
+                        }
+                    }
+                }
+            }
+            Box {
+                QuickToggleIcon(Icons.Default.BorderColor, "Highlight colour", showHighlightPop) { showHighlightPop = true }
+                DropdownMenu(expanded = showHighlightPop, onDismissRequest = { showHighlightPop = false }) {
+                    Column(modifier = Modifier.width(260.dp).padding(12.dp)) {
+                        Text("Highlight colour", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
+                        GoogleDocsColorGridPicker(selectedHex = curHiHex, allowNone = true) { hex ->
+                            curHiHex = hex
+                            controller.exec("hiliteColor", hex)
+                            showHighlightPop = false
+                        }
+                    }
+                }
+            }
         }
 
         // Group 6: Alignment Dropdown
