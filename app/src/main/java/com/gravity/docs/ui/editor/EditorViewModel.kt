@@ -114,7 +114,7 @@ class EditorViewModel(
         controller.setHtml(tab.contentHtml)
         controller.setEditable(_isEditMode.value)
         document.value?.let { doc ->
-            controller.applyPageSetup(doc.isPageless, doc.printLayoutEnabled, doc.pageOrientation, doc.pageColorHex)
+            controller.applyPageSetup(doc.isPageless, doc.printLayoutEnabled, doc.pageOrientation, doc.pageColorHex, doc.paperSize)
         }
     }
 
@@ -199,7 +199,7 @@ class EditorViewModel(
             repository.updatePageSetup(
                 documentId, doc.isPageless, next, doc.pageOrientation, doc.paperSize, doc.pageColorHex
             )
-            controller.applyPageSetup(doc.isPageless, next, doc.pageOrientation, doc.pageColorHex)
+            controller.applyPageSetup(doc.isPageless, next, doc.pageOrientation, doc.pageColorHex, doc.paperSize)
         }
     }
 
@@ -207,7 +207,7 @@ class EditorViewModel(
         val doc = document.value ?: return
         viewModelScope.launch {
             repository.updatePageSetup(documentId, isPageless, doc.printLayoutEnabled, orientation, paperSize, pageColorHex)
-            controller.applyPageSetup(isPageless, doc.printLayoutEnabled, orientation, pageColorHex)
+            controller.applyPageSetup(isPageless, doc.printLayoutEnabled, orientation, pageColorHex, paperSize)
             _statusMessage.value = "Page setup updated"
         }
     }
