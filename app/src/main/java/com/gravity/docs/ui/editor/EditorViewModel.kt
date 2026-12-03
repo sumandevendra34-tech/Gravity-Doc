@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
+import org.json.JSONArray
 import java.util.Locale
 
 class EditorViewModel(
@@ -235,6 +236,22 @@ class EditorViewModel(
     fun toggleResolveComment(comment: CommentEntity) {
         viewModelScope.launch {
             repository.updateComment(comment.copy(isResolved = !comment.isResolved))
+        }
+    }
+
+    fun replyToComment(comment: CommentEntity, replyText: String) {
+        if (replyText.isBlank()) return
+        val arr = runCatching { JSONArray(comment.repliesJson) }.getOrDefault(JSONArray())
+        arr.put(replyText.trim())
+        viewModelScope.launch {
+            repository.updateComment(comment.copy(repliesJson = arr.toString()))
+        }
+    }
+
+    fun editComment(comment: CommentEntity, newContent: String) {
+        if (newContent.isBlank()) return
+        viewModelScope.launch {
+            repository.updateComment(comment.copy(content = newContent.trim()))
         }
     }
 
