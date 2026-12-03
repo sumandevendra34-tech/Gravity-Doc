@@ -16,8 +16,8 @@
     --callout-bg: #eff6ff;
   }
   body.dark-canvas {
-    --canvas-bg: #131314;
-    --page-bg: #1e1f20;
+    --canvas-bg: #1e1f20;
+    --page-bg: #000000;
     --text-color: #e3e3e3;
     --border-color: #444746;
     --code-bg: #0b101b;
@@ -45,8 +45,8 @@
   body.pageless #page-wrapper { padding: 0 0 88px; }
   #editor {
     width: 100%;
-    max-width: 816px;
-    min-height: 82vh;
+    max-width: 780px;
+    min-height: 1020px;
     background: var(--page-bg);
     color: var(--text-color);
     padding: 28px 22px 60px;
@@ -54,11 +54,36 @@
     box-shadow: 0 1px 4px rgba(0,0,0,0.12);
     border-radius: 3px;
     word-wrap: break-word;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
   }
-  body.pageless #editor { max-width: 100%; box-shadow: none; border-radius: 0; padding: 18px 16px 60px; }
+  body.pageless #editor { max-width: 100%; min-height: 88vh; box-shadow: none; border-radius: 0; padding: 18px 16px 60px; }
   body.landscape #editor { max-width: 1056px; }
-  body.print-layout #editor { border: 1px solid var(--border-color); }
+  body.no-print-layout #page-wrapper { padding: 0 0 88px; }
+  body.no-print-layout #editor { max-width: 100% !important; min-height: 92vh; box-shadow: none; border: none !important; border-radius: 0; padding: 18px 18px 60px; }
+  body.print-layout #page-wrapper { padding: 18px 16px 88px; }
+  body.print-layout #editor { padding: 40px 38px 72px; border: 1px solid var(--border-color); }
+  /* Multi-Column support */
+  #editor.cols-2 { column-count: 2; column-gap: 28px; }
+  #editor.cols-3 { column-count: 3; column-gap: 24px; }
+  #editor.col-rule { column-rule: 1px solid var(--border-color); }
+  /* Freehand Markups Canvas + Left Floating Toolbar (exact Google Docs 1000010020.jpg) */
+  #gravity-markup-canvas {
+    position: fixed; inset: 0; z-index: 45; pointer-events: none;
+  }
+  #gravity-markup-canvas.drawing { pointer-events: auto; touch-action: none; }
+  #gravity-markup-bar {
+    position: fixed; left: 12px; top: 50%; transform: translateY(-50%);
+    z-index: 65; display: none; flex-direction: column; gap: 8px;
+    background: #1e1f20; padding: 10px 6px; border-radius: 26px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+  }
+  .gm-btn {
+    width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    color: #e3e3e3; font-family: Arial, sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; user-select: none;
+  }
+  .gm-btn.active { background: #1a73e8; color: #ffffff; }
+
   #editor h1.doc-title { font-size: 24pt; font-weight: 400; margin: 0 0 8px; }
   #editor p.doc-subtitle { font-size: 14pt; color: #5f6368; margin: 0 0 14px; }
   #editor h1 { font-size: 20pt; font-weight: 600; margin: 16px 0 8px; }
@@ -67,6 +92,7 @@
   #editor h4 { font-size: 12pt; font-weight: 600; margin: 10px 0 4px; }
   #editor h5 { font-size: 11pt; font-weight: 600; margin: 8px 0 4px; }
   #editor h6 { font-size: 10pt; font-weight: 600; color: #5f6368; margin: 8px 0 4px; }
+  #editor p, #editor div, #editor span, #editor li { max-width: 100%; overflow-wrap: anywhere; }
   #editor p { margin: 0 0 8px; }
   #editor a { color: #1a73e8; text-decoration: underline; }
   #editor hr { border: none; border-top: 1px solid var(--border-color); margin: 16px 0; }
@@ -423,6 +449,26 @@
     }));
   }
 
+
+  // Clean Paste: strip ugly external white background-color highlights while keeping formatting
+  editor.addEventListener('paste', (e) => {
+    const html = e.clipboardData && e.clipboardData.getData('text/html');
+    if (html) {
+      e.preventDefault();
+      const tmp = document.createElement('div');
+      tmp.innerHTML = html;
+      tmp.querySelectorAll('script,style,meta,link').forEach(el => el.remove());
+      tmp.querySelectorAll('[style]').forEach(el => {
+        el.style.backgroundColor = '';
+        el.style.background = '';
+        el.style.color = '';
+        el.style.whiteSpace = '';
+      });
+      document.execCommand('insertHTML', false, tmp.innerHTML);
+      scheduleSave();
+    }
+  });
+
   editor.addEventListener('input', (e) => {
     if (suggestingMode && e.inputType === 'insertText' && e.data) {
       const sel = window.getSelection();
@@ -657,11 +703,47 @@
       updateTableHandles();
     },
     setSuggestingMode(enabled) { suggestingMode = !!enabled; },
-    applyPageSetup(isPageless, printLayout, orientation, pageColorHex) {
+    applyPageSetup(isPageless, printLayout, orientation, pageColorHex, paperSize) {
+      const noPrint = !!isPageless || !printLayout;
       document.body.classList.toggle('pageless', !!isPageless);
-      document.body.classList.toggle('print-layout', !!printLayout && !isPageless);
-      document.body.classList.toggle('landscape', orientation === 'LANDSCAPE' && !isPageless);
-      if (pageColorHex && !document.body.classList.contains('dark-canvas')) editor.style.backgroundColor = pageColorHex;
+      document.body.classList.toggle('no-print-layout', noPrint);
+      document.body.classList.toggle('print-layout', !noPrint);
+      document.body.classList.toggle('landscape', orientation === 'LANDSCAPE' && !noPrint);
+      const sizeWidths = { A5: 560, STATEMENT: 540, B5: 660, EXECUTIVE: 695, A4: 794, LETTER: 816, LEGAL: 816, FOLIO: 816, B4: 945, TABLOID: 1056, A3: 1122 };
+      if (!noPrint) {
+        let w = sizeWidths[paperSize] || 794;
+        if (orientation === 'LANDSCAPE') w = Math.round(w * 1.32);
+        editor.style.maxWidth = w + 'px';
+      } else {
+        editor.style.maxWidth = '100%';
+      }
+      if (pageColorHex && pageColorHex !== '#FFFFFF') {
+        editor.style.backgroundColor = pageColorHex;
+      } else if (document.body.classList.contains('dark-canvas')) {
+        editor.style.backgroundColor = '#000000';
+      } else {
+        editor.style.backgroundColor = '#ffffff';
+      }
+    },
+    setColumns(count, showRule) {
+      editor.classList.remove('cols-2', 'cols-3', 'col-rule');
+      if (count === 2) editor.classList.add('cols-2');
+      if (count === 3) editor.classList.add('cols-3');
+      if (showRule && count > 1) editor.classList.add('col-rule');
+      scheduleSave();
+    },
+    toggleMarkupsMode(enable) {
+      const cv = document.getElementById('gravity-markup-canvas');
+      const bar = document.getElementById('gravity-markup-bar');
+      if (!cv || !bar) return;
+      const on = enable !== undefined ? !!enable : !cv.classList.contains('drawing');
+      cv.classList.toggle('drawing', on);
+      bar.style.display = on ? 'flex' : 'none';
+      if (on) {
+        if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) {
+          cv.width = window.innerWidth; cv.height = window.innerHeight;
+        }
+      }
     },
     setDarkCanvas(isDark, pageColorHex) {
       document.body.classList.toggle('dark-canvas', !!isDark);
@@ -1124,6 +1206,45 @@
       notifyBridge('onSmartToolResult', replaceDoc ? 'LLM Design rendered as full document' : 'LLM Design inserted into document');
     }
   };
+
+  // Freehand Markups Drawing Engine
+  (function initMarkups() {
+    const cv = document.getElementById('gravity-markup-canvas');
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    let tool = 'pen', drawing = false, hidden = false;
+    function setTool(t) {
+      tool = t;
+      ['gm-pen','gm-hi','gm-era'].forEach(id => document.getElementById(id).classList.remove('active'));
+      if (t === 'pen') document.getElementById('gm-pen').classList.add('active');
+      if (t === 'hi') document.getElementById('gm-hi').classList.add('active');
+      if (t === 'era') document.getElementById('gm-era').classList.add('active');
+    }
+    document.getElementById('gm-pen').onclick = () => setTool('pen');
+    document.getElementById('gm-hi').onclick = () => setTool('hi');
+    document.getElementById('gm-era').onclick = () => setTool('era');
+    document.getElementById('gm-eye').onclick = () => { hidden = !hidden; cv.style.opacity = hidden ? '0' : '1'; };
+    document.getElementById('gm-clr').onclick = () => ctx.clearRect(0, 0, cv.width, cv.height);
+    document.getElementById('gm-close').onclick = () => window.GravityEditor.toggleMarkupsMode(false);
+    cv.addEventListener('pointerdown', (e) => {
+      if (!cv.classList.contains('drawing')) return;
+      drawing = true; ctx.beginPath(); ctx.moveTo(e.clientX, e.clientY);
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!drawing) return;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (tool === 'era') {
+        ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22;
+      } else if (tool === 'hi') {
+        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)'; ctx.lineWidth = 18;
+      } else {
+        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.5;
+      }
+      ctx.lineTo(e.clientX, e.clientY); ctx.stroke();
+    });
+    window.addEventListener('pointerup', () => { drawing = false; });
+  })();
+
 })();
 </script>
 </body>
