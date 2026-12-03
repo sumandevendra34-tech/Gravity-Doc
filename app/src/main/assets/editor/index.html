@@ -635,10 +635,29 @@
         }
       }
 
-      // Extract <style> blocks + <body> if a full HTML page was pasted
+      // Extract <style> blocks + <body> if a full HTML page was pasted, and scope CSS to this block only
+      const scopeClass = 'g-scope-' + Math.random().toString(36).slice(2, 8);
+      function scopeCss(cssText, scopeSel) {
+        return cssText.replace(/(^|[}\s])([^{}@]+)\{/g, (match, lead, selectors) => {
+          const trimmedSel = selectors.trim();
+          if (!trimmedSel || trimmedSel.startsWith('@') || /^(from|to|\d+%)$/.test(trimmedSel)) return match;
+          const scoped = trimmedSel.split(',').map(sel => {
+            const c = sel.trim();
+            if (!c) return c;
+            if (/^(html|body|:root)\b/i.test(c)) return c.replace(/^(html|body|:root)\b/i, scopeSel);
+            return scopeSel + ' ' + c;
+          }).join(', ');
+          return lead + scoped + ' {';
+        });
+      }
       let styles = '';
-      const styleMatches = code.match(/<style[^>]*>[\s\S]*?<\/style>/gi);
-      if (styleMatches) styles = styleMatches.join('\n');
+      const styleMatches = code.match(/<style[^>]*>([\s\S]*?)<\/style>/gi);
+      if (styleMatches) {
+        styles = styleMatches.map(tag => {
+          const inner = tag.replace(/<\/?style[^>]*>/gi, '');
+          return '<style>' + scopeCss(inner, '.' + scopeClass) + '</style>';
+        }).join('\n');
+      }
       const bodyMatch = code.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
       let bodyHtml = bodyMatch ? bodyMatch[1] : code.replace(/<!DOCTYPE[^>]*>/gi, '').replace(/<\/?(html|head|meta|title|link)[^>]*>/gi, '').replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
 
@@ -647,7 +666,7 @@
       bodyHtml = bodyHtml.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
       bodyHtml = bodyHtml.replace(/javascript:/gi, '');
 
-      const finalBlock = '<div class="gravity-rendered-design">' + styles + bodyHtml + '</div><p><br></p>';
+      const finalBlock = '<div class="gravity-rendered-design ' + scopeClass + '">' + styles + bodyHtml + '</div><p><br></p>';
       if (replaceDoc) {
         editor.innerHTML = finalBlock;
       } else {
