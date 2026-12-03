@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <files-path name="gravity_exports" path="exports/" />
+    <files-path name="gravity_backups" path="backups/" />
+    <files-path name="gravity_images" path="images/" />
+    <cache-path name="gravity_cache" path="." />
+</paths>
