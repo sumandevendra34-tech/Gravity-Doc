@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckBox
@@ -86,6 +87,7 @@ fun EditorTopActionBar(
     onOpenFormat: () -> Unit,
     onOpenInsert: () -> Unit,
     onOpenComments: () -> Unit,
+    onOpenSmartTools: () -> Unit,
     onShareExport: () -> Unit,
     onOpenMore: () -> Unit
 ) {
