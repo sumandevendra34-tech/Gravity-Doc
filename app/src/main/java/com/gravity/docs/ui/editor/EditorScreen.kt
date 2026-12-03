@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
@@ -100,6 +103,7 @@ fun EditorScreen(
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.firstOrNull()
 
     var showFormatSheet by remember { mutableStateOf(false) }
+    var isWideLayout by remember { mutableStateOf(false) }
     var showSmartSheet by remember { mutableStateOf(false) }
     var latexEditDialogState by remember { mutableStateOf<LatexEditRequest?>(null) }
     var showCodeDiagramDialog by remember { mutableStateOf(false) }
@@ -163,30 +167,70 @@ fun EditorScreen(
         }
     }
 
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isWideScreen = maxWidth >= 600.dp
+        isWideLayout = isWideScreen
+        LaunchedEffect(isWideScreen) {
+            if (isWideScreen && !isEditMode) viewModel.enterEditMode()
+        }
+
     Scaffold(
         modifier = Modifier.imePadding(),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
-                EditorTopActionBar(
-                    title = doc?.title ?: "Loading...",
-                    isEditMode = isEditMode,
-                    commentCount = comments.count { !it.isResolved },
-                    onBack = onBack,
-                    onDoneEdit = { viewModel.exitEditMode(autoSnapshotOnExit) },
-                    onRenameClick = {
-                        renameDraft = doc?.title ?: ""
-                        showRenameDialog = true
-                    },
-                    onUndo = { viewModel.controller.exec("undo") },
-                    onRedo = { viewModel.controller.exec("redo") },
-                    onOpenFormat = { showFormatSheet = true },
-                    onOpenInsert = { showInsertSheet = true },
-                    onOpenComments = { showCommentsSheet = true },
-                    onOpenSmartTools = { showSmartSheet = true },
-                    onShareExport = { showExportDialog = true },
-                    onOpenMore = { showMoreSheet = true }
-                )
+                if (isWideScreen) {
+                    TabletTopActionBar(
+                        title = doc?.title ?: "Untitled document",
+                        subtitle = "All changes saved locally",
+                        onBack = onBack,
+                        onRenameClick = {
+                            renameDraft = doc?.title ?: ""
+                            showRenameDialog = true
+                        },
+                        onOpenInsert = { showInsertSheet = true },
+                        onOpenComments = { showCommentsSheet = true },
+                        onShareExport = { showExportDialog = true },
+                        onOpenSmartTools = { showSmartSheet = true },
+                        onOpenMore = { showMoreSheet = true }
+                    )
+                    TabletSegmentedFormattingBar(
+                        state = selectionState,
+                        fontSizePt = fontSizePt,
+                        isSuggesting = isSuggesting,
+                        controller = viewModel.controller,
+                        onChangeFontSize = viewModel::changeFontSize,
+                        onOpenFormatSheet = { showFormatSheet = true },
+                        onOpenInsertLink = {
+                            linkTextDraft = selectionState.selectedText
+                            linkUrlDraft = ""
+                            showLinkDialog = true
+                        },
+                        onToggleMarkups = { viewModel.controller.toggleMarkupsMode() },
+                        isFormatPanelOpen = showFormatSheet,
+                        onToggleSuggesting = viewModel::toggleSuggestingMode
+                    )
+                } else {
+                    EditorTopActionBar(
+                        title = doc?.title ?: "Loading...",
+                        isEditMode = isEditMode,
+                        commentCount = comments.count { !it.isResolved },
+                        onBack = onBack,
+                        onDoneEdit = { viewModel.exitEditMode(autoSnapshotOnExit) },
+                        onRenameClick = {
+                            renameDraft = doc?.title ?: ""
+                            showRenameDialog = true
+                        },
+                        onUndo = { viewModel.controller.exec("undo") },
+                        onRedo = { viewModel.controller.exec("redo") },
+                        onOpenFormat = { showFormatSheet = true },
+                        onOpenInsert = { showInsertSheet = true },
+                        onOpenComments = { showCommentsSheet = true },
+                        onOpenSmartTools = { showSmartSheet = true },
+                        onShareExport = { showExportDialog = true },
+                        onOpenMore = { showMoreSheet = true }
+                    )
+                }
 
                 if (showFindBar) {
                     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
@@ -244,7 +288,7 @@ fun EditorScreen(
         },
         bottomBar = {
             Column {
-                if (isEditMode) {
+                if (isEditMode && !isWideScreen) {
                     BottomQuickFormattingBar(
                         state = selectionState,
                         controller = viewModel.controller,
@@ -266,10 +310,15 @@ fun EditorScreen(
             }
         }
     ) { innerPadding ->
-        Box(
+        Row(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+        ) {
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxSize()
         ) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -304,7 +353,35 @@ fun EditorScreen(
                     }
                 }
             )
+            if (isWideScreen) {
+                SmallFloatingActionButton(
+                    onClick = {
+                        viewModel.controller.requestOutline()
+                        showOutlineSheet = true
+                    },
+                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(16.dp)
+                ) {
+                    Icon(Icons.Default.Menu, contentDescription = "Document outline")
+                }
+            }
         }
+            if (isWideScreen && showFormatSheet) {
+                DockedRightFormatPanel(
+                    selectionState = selectionState,
+                    fontSizePt = fontSizePt,
+                    lineSpacing = lineSpacing,
+                    controller = viewModel.controller,
+                    onChangeFontSize = viewModel::changeFontSize,
+                    onChangeLineSpacing = viewModel::changeLineSpacing,
+                    onDismiss = { showFormatSheet = false }
+                )
+            }
+        }
+    }
     }
 
     // --- SHEETS & DIALOGS ---
@@ -420,7 +497,7 @@ fun EditorScreen(
         }
     }
 
-    if (showFormatSheet) {
+    if (showFormatSheet && !isWideLayout) {
         FormatBottomSheet(
             selectionState = selectionState,
             fontSizePt = fontSizePt,
@@ -537,9 +614,9 @@ fun EditorScreen(
     }
 
     if (showPageSetupDialog && doc != null) {
-        PageSetupDialog(
+        FullScreenPageSetup(
             doc = doc!!,
-            onSave = viewModel::updatePageSetup,
+            onApply = viewModel::updatePageSetup,
             onDismiss = { showPageSetupDialog = false }
         )
     }
