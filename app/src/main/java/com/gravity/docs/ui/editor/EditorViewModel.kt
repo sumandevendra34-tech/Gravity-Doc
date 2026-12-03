@@ -43,6 +43,12 @@ class EditorViewModel(
     val snapshots: StateFlow<List<VersionSnapshotEntity>> = repository.observeSnapshots(documentId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allDocuments: StateFlow<List<DocumentEntity>> = repository.observeRecent()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val backlinks: StateFlow<List<DocumentEntity>> = repository.observeBacklinks(documentId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     private val _activeTabId = MutableStateFlow<String?>(null)
     val activeTabId: StateFlow<String?> = _activeTabId.asStateFlow()
 
@@ -78,6 +84,12 @@ class EditorViewModel(
 
     private val _atTriggerSignal = MutableStateFlow(false)
     val atTriggerSignal: StateFlow<Boolean> = _atTriggerSignal.asStateFlow()
+
+    private val _slashTriggerSignal = MutableStateFlow(false)
+    val slashTriggerSignal: StateFlow<Boolean> = _slashTriggerSignal.asStateFlow()
+
+    private val _wikiTriggerSignal = MutableStateFlow(false)
+    val wikiTriggerSignal: StateFlow<Boolean> = _wikiTriggerSignal.asStateFlow()
 
     init {
         viewModelScope.launch {
@@ -149,6 +161,10 @@ class EditorViewModel(
     fun updateFindState(state: FindResultState) { _findState.value = state }
     fun triggerAtMenu() { _atTriggerSignal.value = true }
     fun consumeAtTrigger() { _atTriggerSignal.value = false }
+    fun triggerSlashMenu() { _slashTriggerSignal.value = true }
+    fun consumeSlashTrigger() { _slashTriggerSignal.value = false }
+    fun triggerWikiMenu() { _wikiTriggerSignal.value = true }
+    fun consumeWikiTrigger() { _wikiTriggerSignal.value = false }
     fun clearStatusMessage() { _statusMessage.value = null }
     fun postSmartMessage(msg: String) { _statusMessage.value = msg }
 
