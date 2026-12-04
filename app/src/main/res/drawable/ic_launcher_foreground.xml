@@ -2,18 +2,27 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Document Sheet -->
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Main Document Body (Dark Forest Green) -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M34,24 h28 l14,14 v46 c0,2.2 -1.8,4 -4,4 H34 c-2.2,0 -4,-1.8 -4,-4 V28 c0,-2.2 1.8,-4 4,-4 z" />
-    <!-- Folded Corner -->
+        android:fillColor="#135D33"
+        android:pathData="M55,30H118L145,57V155C145,163.284 138.284,170 130,170H55C46.7157,170 40,163.284 40,155V45C40,36.7157 46.7157,30 55,30Z" />
+    <!-- Inner Border Line (Mint Green) -->
     <path
-        android:fillColor="#AECBFA"
-        android:pathData="M62,24 v10 c0,2.2 1.8,4 4,4 h10 z" />
-    <!-- Document Lines -->
+        android:strokeColor="#6CE0A0"
+        android:strokeWidth="4.5"
+        android:strokeLineJoin="round"
+        android:pathData="M56,38H114L137,61V154C137,158.418 133.418,162 129,162H56C51.5817,162 48,158.418 48,154V46C48,41.5817 51.5817,38 56,38Z" />
+    <!-- Folded Corner (Mint Green) -->
     <path
-        android:fillColor="#1A73E8"
-        android:pathData="M39,48 h30 v4 H39 z M39,58 h30 v4 H39 z M39,68 h20 v4 H39 z" />
+        android:fillColor="#6CE0A0"
+        android:pathData="M118,30L145,57H124C120.686,57 118,54.3137 118,51V30Z" />
+    <!-- Center 'G' Emblem (Mint Green) -->
+    <path
+        android:strokeColor="#6CE0A0"
+        android:strokeWidth="10"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M115,78H82C77.5817,78 74,81.5817 74,86V124C74,128.418 77.5817,132 82,132H112C116.418,132 120,128.418 120,124V106H98" />
 </vector>
