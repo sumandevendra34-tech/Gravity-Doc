@@ -114,6 +114,25 @@ class HomeViewModel(
         viewModelScope.launch { settingsStore.setAutoSnapshot(enabled) }
     }
 
+    fun createFromCodeOrMarkdown(title: String, rawCode: String, isHtmlDesign: Boolean, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val cleanTitle = title.trim().ifBlank { "Code Document" }
+            val html = if (isHtmlDesign) {
+                val safe = rawCode
+                    .replace(Regex("<script[^>]*>[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), "")
+                    .replace(Regex("\\son[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", RegexOption.IGNORE_CASE), "")
+                "<div class=\"gravity-rendered-design\">$safe</div><p><br></p>"
+            } else {
+                rawCode.lines().joinToString("") { line ->
+                    val esc = line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                    if (esc.isBlank()) "<p><br></p>" else "<p>$esc</p>"
+                }
+            }
+            val id = repository.createDocument(title = cleanTitle, initialHtml = html)
+            onCreated(id)
+        }
+    }
+
     fun createNewDocument(fileType: String = "GDOC", onCreated: (String) -> Unit) {
         viewModelScope.launch {
             val defaultTitle = if (fileType == "DOCX") "Untitled Word file" else "Untitled document"
