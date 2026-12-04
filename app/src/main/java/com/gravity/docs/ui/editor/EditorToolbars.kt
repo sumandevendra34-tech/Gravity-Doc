@@ -32,6 +32,8 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.BorderColor
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.RateReview
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.FormatAlignCenter
 import androidx.compose.material.icons.filled.FormatAlignJustify
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
@@ -448,8 +450,13 @@ fun DocumentTabsBottomBar(
 fun TabletTopActionBar(
     title: String,
     subtitle: String,
+    isEditMode: Boolean,
+    isSuggesting: Boolean,
     onBack: () -> Unit,
     onRenameClick: () -> Unit,
+    onSetEditingMode: () -> Unit,
+    onSetViewingMode: () -> Unit,
+    onSetSuggestingMode: () -> Unit,
     onOpenInsert: () -> Unit,
     onOpenComments: () -> Unit,
     onShareExport: () -> Unit,
@@ -458,6 +465,7 @@ fun TabletTopActionBar(
     insertDropdownContent: @Composable () -> Unit = {},
     moreDropdownContent: @Composable () -> Unit = {}
 ) {
+    var showViewingModeMenu by remember { mutableStateOf(false) }
     TopAppBar(
         navigationIcon = {
             IconButton(onClick = onBack) {
@@ -481,7 +489,40 @@ fun TabletTopActionBar(
             }
         },
         actions = {
-            Box { IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }; insertDropdownContent() }
+            if (isEditMode) {
+                Box { IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }; insertDropdownContent() }
+            } else {
+                Box {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(18.dp))
+                            .clickable { showViewingModeMenu = true }
+                            .padding(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Icon(Icons.Default.Visibility, contentDescription = "Viewing mode", modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(18.dp))
+                    }
+                    DropdownMenu(expanded = showViewingModeMenu, onDismissRequest = { showViewingModeMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Editing") },
+                            leadingIcon = { Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp)) },
+                            onClick = { showViewingModeMenu = false; onSetEditingMode() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Viewing", fontWeight = FontWeight.SemiBold) },
+                            leadingIcon = { Icon(Icons.Default.Visibility, null, modifier = Modifier.size(18.dp)) },
+                            trailingIcon = { Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp)) },
+                            onClick = { showViewingModeMenu = false; onSetViewingMode() }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Suggesting") },
+                            leadingIcon = { Icon(Icons.Default.RateReview, null, modifier = Modifier.size(18.dp)) },
+                            onClick = { showViewingModeMenu = false; onSetSuggestingMode() }
+                        )
+                    }
+                }
+            }
             IconButton(onClick = onOpenComments) { Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = "Comments") }
             Surface(
                 shape = RoundedCornerShape(20.dp),
@@ -528,7 +569,9 @@ fun TabletSegmentedFormattingBar(
     onOpenInsertLink: () -> Unit,
     onToggleMarkups: () -> Unit,
     isFormatPanelOpen: Boolean,
-    onToggleSuggesting: () -> Unit
+    onSetEditingMode: () -> Unit,
+    onSetViewingMode: () -> Unit,
+    onSetSuggestingMode: () -> Unit
 ) {
     var showStyleMenu by remember { mutableStateOf(false) }
     var showFontMenu by remember { mutableStateOf(false) }
@@ -720,8 +763,23 @@ fun TabletSegmentedFormattingBar(
                 }
             }
             DropdownMenu(expanded = showModeMenu, onDismissRequest = { showModeMenu = false }) {
-                DropdownMenuItem(text = { Text("Editing mode") }, onClick = { if (isSuggesting) onToggleSuggesting(); showModeMenu = false })
-                DropdownMenuItem(text = { Text("Suggesting mode") }, onClick = { if (!isSuggesting) onToggleSuggesting(); showModeMenu = false })
+                DropdownMenuItem(
+                    text = { Text("Editing", fontWeight = if (!isSuggesting) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon = { Icon(Icons.Default.Edit, null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = if (!isSuggesting) {{ Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp)) }} else null,
+                    onClick = { showModeMenu = false; onSetEditingMode() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Viewing") },
+                    leadingIcon = { Icon(Icons.Default.Visibility, null, modifier = Modifier.size(18.dp)) },
+                    onClick = { showModeMenu = false; onSetViewingMode() }
+                )
+                DropdownMenuItem(
+                    text = { Text("Suggesting", fontWeight = if (isSuggesting) FontWeight.SemiBold else FontWeight.Normal) },
+                    leadingIcon = { Icon(Icons.Default.RateReview, null, modifier = Modifier.size(18.dp)) },
+                    trailingIcon = if (isSuggesting) {{ Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp)) }} else null,
+                    onClick = { showModeMenu = false; onSetSuggestingMode() }
+                )
             }
         }
     }
