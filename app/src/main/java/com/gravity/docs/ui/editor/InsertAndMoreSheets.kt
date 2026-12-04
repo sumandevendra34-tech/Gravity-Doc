@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.FindReplace
 import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
@@ -93,6 +94,7 @@ fun InsertBottomSheet(
     onInsertImageFromPhotos: () -> Unit,
     onInsertImageFromCamera: () -> Unit,
     onInsertTable: () -> Unit,
+    onToggleMarkups: () -> Unit,
     onInsertHorizontalLine: () -> Unit,
     onInsertPageBreak: () -> Unit,
     onInsertPageNumber: () -> Unit,
@@ -113,6 +115,7 @@ fun InsertBottomSheet(
             ListItem(headlineContent = { Text("Image (From photos)") }, leadingContent = { Icon(Icons.Default.Image, null) }, modifier = Modifier.clickable { onDismiss(); onInsertImageFromPhotos() })
             ListItem(headlineContent = { Text("Image (From camera)") }, leadingContent = { Icon(Icons.Default.CameraAlt, null) }, modifier = Modifier.clickable { onDismiss(); onInsertImageFromCamera() })
             ListItem(headlineContent = { Text("Table") }, leadingContent = { Icon(Icons.Default.TableChart, null) }, modifier = Modifier.clickable { onDismiss(); onInsertTable() })
+            ListItem(headlineContent = { Text("Markups (Draw)") }, leadingContent = { Icon(Icons.Default.Draw, null) }, modifier = Modifier.clickable { onDismiss(); onToggleMarkups() })
             ListItem(headlineContent = { Text("Horizontal line") }, leadingContent = { Icon(Icons.Default.HorizontalRule, null) }, modifier = Modifier.clickable { onDismiss(); onInsertHorizontalLine() })
             if (!isPageless) {
                 ListItem(headlineContent = { Text("Page break") }, leadingContent = { Icon(Icons.Default.InsertPageBreak, null) }, modifier = Modifier.clickable { onDismiss(); onInsertPageBreak() })
