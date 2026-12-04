@@ -96,7 +96,7 @@
   #editor p, #editor div, #editor span, #editor li { max-width: 100%; overflow-wrap: anywhere; }
   #editor p { margin: 0 0 8px; }
   #editor a { color: #1a73e8; text-decoration: underline; }
-  #editor hr { border: none; border-top: 1px solid var(--border-color); margin: 16px 0; }
+  #editor hr { border: none; border-top: 1.5px solid #9aa0a6; margin: 18px 0; }
   #editor table { border-collapse: collapse; width: 100%; margin: 12px 0; table-layout: fixed; }
   #editor td, #editor th { border: 1px solid #9aa0a6; padding: 7px 9px; vertical-align: top; min-width: 48px; }
   #editor th { background: rgba(26, 115, 232, 0.08); font-weight: 600; text-align: left; }
@@ -105,11 +105,22 @@
   #editor ul.gravity-checklist { list-style: none; padding-left: 4px; }
   #editor ul.gravity-checklist li { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
   #editor ul.gravity-checklist input[type="checkbox"] { margin-top: 4px; width: 16px; height: 16px; accent-color: #1a73e8; }
-  .gravity-page-break { page-break-before: always; break-before: page; border-top: 2px dashed #9aa0a6; margin: 20px 0; padding-top: 4px; text-align: center; font-size: 10px; color: #5f6368; user-select: none; }
+  .gravity-page-break {
+    page-break-before: always;
+    break-before: page;
+    height: 22px;
+    margin: 28px -38px;
+    background: var(--canvas-bg);
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    font-size: 0;
+    color: transparent;
+    user-select: none;
+  }
   .gravity-chip { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 10pt; font-weight: 600; color: #ffffff; margin: 0 2px; }
   .gravity-footnote-ref { color: #1a73e8; font-size: 8.5pt; vertical-align: super; font-weight: 600; }
-  .gravity-footnotes { margin-top: 28px; padding-top: 10px; border-top: 1px solid var(--border-color); font-size: 9.5pt; color: #5f6368; }
-  .gravity-page-num { text-align: right; font-size: 9.5pt; color: #5f6368; padding: 4px 0; user-select: none; }
+  .gravity-footnotes { margin-top: 28px; padding-top: 10px; border-top: 1px solid #9aa0a6; font-size: 10pt; color: var(--text-color); opacity: 0.88; }
+  .gravity-page-num { text-align: right; font-size: 10pt; color: var(--text-color); opacity: 0.78; padding: 4px 0; user-select: none; }
   mark.gravity-find { background: #fde047; color: #000000; }
   mark.gravity-find.active { background: #fb923c; color: #000000; }
 
@@ -222,6 +233,36 @@
     overflow-x: auto;
   }
 
+
+
+  /* Exact Google Docs Grey Row/Column Selector Bars & Blue Selection Highlight */
+  .gt-bar-strip {
+    position: fixed;
+    pointer-events: auto;
+    display: flex;
+    gap: 2px;
+    z-index: 52;
+  }
+  .gt-bar-strip.col-strip { flex-direction: row; height: 12px; }
+  .gt-bar-strip.row-strip { flex-direction: column; width: 12px; }
+  .gt-sel-seg {
+    background: #5f6368;
+    border-radius: 2px;
+    cursor: pointer;
+    position: relative;
+  }
+  .gt-sel-seg.active { background: #e3e3e3; }
+  .gt-resize-grip {
+    position: absolute;
+    background: transparent;
+    z-index: 55;
+  }
+  .col-strip .gt-resize-grip { right: -4px; top: 0; width: 8px; height: 100%; cursor: col-resize; }
+  .row-strip .gt-resize-grip { bottom: -4px; left: 0; height: 8px; width: 100%; cursor: row-resize; }
+  td.gt-selected-cell, th.gt-selected-cell {
+    background: rgba(26, 115, 232, 0.22) !important;
+    outline: 1.5px solid #4a86e8;
+  }
 
   /* --- EXACT GOOGLE DOCS ON-CANVAS TABLE HANDLES (OUTSIDE #editor -> ZERO SAVED CLUTTER) --- */
   #gravity-table-overlay {
@@ -370,14 +411,19 @@
   <div id="gravity-sug-card"><span>Suggestion</span><span id="gs-acc" class="gs-btn gs-acc">Accept ✓</span><span id="gs-rej" class="gs-btn gs-rej">Reject ✗</span></div>
   <div id="gravity-fast-pill"></div>
   <div id="gravity-table-overlay">
+    <div id="gt-col-bars" class="gt-bar-strip col-strip"></div>
+    <div id="gt-row-bars" class="gt-bar-strip row-strip"></div>
     <div id="gt-add-row" class="gt-handle-btn" title="Add row">+</div>
     <div id="gt-add-col" class="gt-handle-btn" title="Add column">+</div>
     <div id="gt-mini-bar" class="gt-mini-bar">
-      <span id="gt-row-above">+Row ↑</span>
-      <span id="gt-col-left">+Col ←</span>
-      <span id="gt-merge-r">Merge →</span>
-      <span id="gt-del-row" class="gt-del">Del Row</span>
-      <span id="gt-del-col" class="gt-del">Del Col</span>
+      <span id="gt-cut">Cut</span>
+      <span id="gt-copy">Copy</span>
+      <span id="gt-paste">Paste</span>
+      <span id="gt-sel-all">Select all</span>
+      <span id="gt-merge-r">Merge cells</span>
+      <span id="gt-del-row" class="gt-del">Delete row</span>
+      <span id="gt-del-col" class="gt-del">Delete col</span>
+      <span id="gt-del-tbl" class="gt-del">Delete table</span>
     </div>
   </div>
 
@@ -390,6 +436,25 @@
   let findMarks = [];
   let findIdx = -1;
   let footnoteCounter = 0;
+  let savedRange = null;
+
+  function saveCurrentSelection() {
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      savedRange = sel.getRangeAt(0).cloneRange();
+    }
+  }
+
+  function restoreSavedSelection() {
+    editor.focus();
+    if (savedRange) {
+      try {
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(savedRange);
+      } catch (e) {}
+    }
+  }
 
   function notifyBridge(fn, payload) {
     if (window.GravityBridge && typeof window.GravityBridge[fn] === 'function') {
@@ -586,16 +651,106 @@
     gtAddCol.style.top = Math.max(6, rect.top - 12) + 'px';
     // Quick contextual pill above table
     gtMiniBar.style.left = Math.max(8, Math.min(window.innerWidth - 280, rect.left)) + 'px';
-    gtMiniBar.style.top = Math.max(6, rect.top - 34) + 'px';
+    gtMiniBar.style.top = Math.max(6, rect.top - 52) + 'px';
+    renderTableHeaderBars(table, cell);
+  }
+
+  const gtColBars = document.getElementById('gt-col-bars');
+  const gtRowBars = document.getElementById('gt-row-bars');
+  let selectedTableCells = [];
+
+  function clearCellSelection() {
+    editor.querySelectorAll('.gt-selected-cell').forEach(c => c.classList.remove('gt-selected-cell'));
+    selectedTableCells = [];
+  }
+
+  function renderTableHeaderBars(table, activeCell) {
+    if (!gtColBars || !gtRowBars) return;
+    const rect = table.getBoundingClientRect();
+    gtColBars.style.left = rect.left + 'px';
+    gtColBars.style.top = Math.max(4, rect.top - 16) + 'px';
+    gtColBars.style.width = rect.width + 'px';
+    gtColBars.innerHTML = '';
+
+    const firstRow = table.rows[0];
+    if (firstRow) {
+      Array.from(firstRow.cells).forEach((c, cIdx) => {
+        const seg = document.createElement('div');
+        seg.className = 'gt-sel-seg' + (activeCell && activeCell.cellIndex === cIdx ? ' active' : '');
+        seg.style.width = Math.max(12, c.getBoundingClientRect().width - 2) + 'px';
+        seg.addEventListener('mousedown', (ev) => {
+          ev.preventDefault();
+          clearCellSelection();
+          Array.from(table.rows).forEach(r => {
+            if (r.cells[cIdx]) { r.cells[cIdx].classList.add('gt-selected-cell'); selectedTableCells.push(r.cells[cIdx]); }
+          });
+        });
+        const grip = document.createElement('div');
+        grip.className = 'gt-resize-grip';
+        grip.addEventListener('pointerdown', (ev) => {
+          ev.stopPropagation(); ev.preventDefault();
+          const startX = ev.clientX;
+          const startW = c.getBoundingClientRect().width;
+          const onMove = (mv) => {
+            const nw = Math.max(44, Math.round(startW + (mv.clientX - startX)));
+            Array.from(table.rows).forEach(r => { if (r.cells[cIdx]) r.cells[cIdx].style.width = nw + 'px'; });
+            updateTableHandles();
+          };
+          const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); scheduleSave(); };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+        seg.appendChild(grip);
+        gtColBars.appendChild(seg);
+      });
+    }
+
+    gtRowBars.style.left = Math.max(4, rect.left - 16) + 'px';
+    gtRowBars.style.top = rect.top + 'px';
+    gtRowBars.style.height = rect.height + 'px';
+    gtRowBars.innerHTML = '';
+    Array.from(table.rows).forEach((r, rIdx) => {
+      const seg = document.createElement('div');
+      seg.className = 'gt-sel-seg' + (activeCell && activeCell.parentElement === r ? ' active' : '');
+      seg.style.height = Math.max(12, r.getBoundingClientRect().height - 2) + 'px';
+      seg.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        clearCellSelection();
+        Array.from(r.cells).forEach(cell => { cell.classList.add('gt-selected-cell'); selectedTableCells.push(cell); });
+      });
+      const grip = document.createElement('div');
+      grip.className = 'gt-resize-grip';
+      grip.addEventListener('pointerdown', (ev) => {
+        ev.stopPropagation(); ev.preventDefault();
+        const startY = ev.clientY;
+        const startH = r.getBoundingClientRect().height;
+        const onMove = (mv) => {
+          r.style.height = Math.max(24, Math.round(startH + (mv.clientY - startY))) + 'px';
+          updateTableHandles();
+        };
+        const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); scheduleSave(); };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+      seg.appendChild(grip);
+      gtRowBars.appendChild(seg);
+    });
   }
 
   gtAddRow.addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.addTableRow(); setTimeout(updateTableHandles, 40); });
   gtAddCol.addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.addTableCol(); setTimeout(updateTableHandles, 40); });
-  document.getElementById('gt-row-above').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.insertRowRelative(-1); setTimeout(updateTableHandles, 40); });
-  document.getElementById('gt-col-left').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.insertColRelative(-1); setTimeout(updateTableHandles, 40); });
+  document.getElementById('gt-cut').addEventListener('mousedown', (e) => { e.preventDefault(); document.execCommand('cut'); scheduleSave(); });
+  document.getElementById('gt-copy').addEventListener('mousedown', (e) => { e.preventDefault(); document.execCommand('copy'); });
+  document.getElementById('gt-paste').addEventListener('mousedown', (e) => { e.preventDefault(); document.execCommand('paste'); scheduleSave(); });
+  document.getElementById('gt-sel-all').addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    const tbl = activeTableCell ? getClosestTag(activeTableCell, 'table') : null;
+    if (tbl) { clearCellSelection(); tbl.querySelectorAll('td,th').forEach(c => { c.classList.add('gt-selected-cell'); selectedTableCells.push(c); }); }
+  });
   document.getElementById('gt-merge-r').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.mergeCellRight(); setTimeout(updateTableHandles, 40); });
   document.getElementById('gt-del-row').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTableRow(); setTimeout(updateTableHandles, 40); });
   document.getElementById('gt-del-col').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTableCol(); setTimeout(updateTableHandles, 40); });
+  document.getElementById('gt-del-tbl').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTable(); gtOverlay.style.display = 'none'; });
   window.addEventListener('scroll', updateTableHandles, true);
   window.addEventListener('resize', updateTableHandles);
 
@@ -690,7 +845,7 @@
   }, true);
 
 
-  document.addEventListener('selectionchange', () => { emitSelectionState(); updateTableHandles(); });
+  document.addEventListener('selectionchange', () => { saveCurrentSelection(); emitSelectionState(); updateTableHandles(); });
 
   window.GravityEditor = {
     setHtml(html) {
@@ -755,7 +910,31 @@
         editor.style.backgroundColor = isDark ? '#000000' : '#ffffff';
       }
     },
-    exec(cmd, val) { editor.focus(); document.execCommand(cmd, false, val !== undefined ? val : null); scheduleSave(); emitSelectionState(); },
+    exec(cmd, val) {
+      restoreSavedSelection();
+      const sel = window.getSelection();
+      if ((cmd === 'foreColor' || cmd === 'hiliteColor') && sel && sel.isCollapsed) {
+        const prop = cmd === 'foreColor' ? 'color' : 'background-color';
+        const span = document.createElement('span');
+        span.style[cmd === 'foreColor' ? 'color' : 'backgroundColor'] = val === 'transparent' ? 'transparent' : val;
+        span.appendChild(document.createTextNode('\u200B'));
+        if (sel.rangeCount > 0) {
+          const r = sel.getRangeAt(0);
+          r.insertNode(span);
+          const nr = document.createRange();
+          nr.setStart(span.firstChild, 1);
+          nr.collapse(true);
+          sel.removeAllRanges();
+          sel.addRange(nr);
+          savedRange = nr.cloneRange();
+        }
+      } else {
+        document.execCommand(cmd, false, val !== undefined ? val : null);
+        saveCurrentSelection();
+      }
+      scheduleSave();
+      emitSelectionState();
+    },
     applyStyle(styleType) {
       editor.focus();
       if (styleType === 'title') {
@@ -773,12 +952,25 @@
     },
     setFontFamily(font) { editor.focus(); document.execCommand('fontName', false, font); scheduleSave(); },
     setFontSizePt(pt) {
-      editor.focus();
+      restoreSavedSelection();
       const sel = window.getSelection();
       if (sel && !sel.isCollapsed) {
-        document.execCommand('insertHTML', false, '<span style="font-size:' + pt + 'pt;">' + sel.toString() + '</span>');
-      } else { editor.style.fontSize = pt + 'pt'; }
+        document.execCommand('insertHTML', false, '<span style="font-size:' + pt + 'pt;">' + sel.toString().replace(/</g,'&lt;') + '</span>');
+      } else if (sel && sel.rangeCount > 0) {
+        const span = document.createElement('span');
+        span.style.fontSize = pt + 'pt';
+        span.appendChild(document.createTextNode('\u200B'));
+        const r = sel.getRangeAt(0);
+        r.insertNode(span);
+        const nr = document.createRange();
+        nr.setStart(span.firstChild, 1);
+        nr.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(nr);
+        savedRange = nr.cloneRange();
+      }
       scheduleSave();
+      emitSelectionState();
     },
     setLineSpacing(spacing) {
       const sel = window.getSelection();
@@ -997,7 +1189,7 @@
     resetImage() { if (!selectedImg) return; selectedImg.style.border = 'none'; selectedImg.style.width = '85%'; scheduleSave(); },
     deleteImage() { if (!selectedImg) return; selectedImg.remove(); selectedImg = null; scheduleSave(); emitSelectionState(); },
     insertHorizontalLine() { editor.focus(); document.execCommand('insertHTML', false, '<hr><p><br></p>'); scheduleSave(); },
-    insertPageBreak() { editor.focus(); document.execCommand('insertHTML', false, '<div class="gravity-page-break" contenteditable="false">Page Break</div><p><br></p>'); scheduleSave(); },
+    insertPageBreak() { editor.focus(); document.execCommand('insertHTML', false, '<div class="gravity-page-break" contenteditable="false"></div><p><br></p>'); scheduleSave(); },
     insertPageNumber(position) {
       const ex = editor.querySelector('.gravity-page-num'); if (ex) ex.remove();
       const div = document.createElement('div'); div.className = 'gravity-page-num'; div.setAttribute('contenteditable', 'false'); div.textContent = 'Page 1';
