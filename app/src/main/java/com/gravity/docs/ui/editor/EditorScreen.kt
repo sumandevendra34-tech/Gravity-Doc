@@ -9,6 +9,21 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -123,6 +138,18 @@ fun EditorScreen(
 
     var showFormatSheet by remember { mutableStateOf(false) }
     var isWideLayout by remember { mutableStateOf(false) }
+    var isWebViewLoaded by remember { mutableStateOf(false) }
+    var hasAutoEnteredEdit by remember { mutableStateOf(false) }
+    val pageAlpha by animateFloatAsState(
+        targetValue = if (isWebViewLoaded) 1f else 0f,
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "pageAlpha"
+    )
+    val pageScale by animateFloatAsState(
+        targetValue = if (isWebViewLoaded) 1f else 0.97f,
+        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        label = "pageScale"
+    )
     var showSmartSheet by remember { mutableStateOf(false) }
     var latexEditDialogState by remember { mutableStateOf<LatexEditRequest?>(null) }
     var showCodeDiagramDialog by remember { mutableStateOf(false) }
@@ -193,8 +220,12 @@ fun EditorScreen(
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideScreen = maxWidth >= 600.dp
         isWideLayout = isWideScreen
-        LaunchedEffect(isWideScreen) {
-            if (isWideScreen && !isEditMode) viewModel.enterEditMode()
+        LaunchedEffect(isWideScreen, isWebViewLoaded) {
+            if (isWideScreen && isWebViewLoaded && !hasAutoEnteredEdit) {
+                hasAutoEnteredEdit = true
+                delay(110)
+                if (!isEditMode) viewModel.enterEditMode()
+            }
         }
 
     Scaffold(
@@ -203,14 +234,33 @@ fun EditorScreen(
         topBar = {
             Column {
                 if (isWideScreen) {
+                    val setEditingMode: () -> Unit = {
+                        if (!isEditMode) viewModel.enterEditMode()
+                        if (isSuggesting) viewModel.toggleSuggestingMode()
+                    }
+                    val setViewingMode: () -> Unit = {
+                        showFormatSheet = false
+                        showInsertSheet = false
+                        if (isSuggesting) viewModel.toggleSuggestingMode()
+                        viewModel.exitEditMode(autoSnapshotOnExit)
+                    }
+                    val setSuggestingMode: () -> Unit = {
+                        if (!isEditMode) viewModel.enterEditMode()
+                        if (!isSuggesting) viewModel.toggleSuggestingMode()
+                    }
                     TabletTopActionBar(
                         title = doc?.title ?: "Untitled document",
-                        subtitle = "All changes saved locally",
+                        subtitle = if (isEditMode) "All changes saved locally" else "Viewing",
+                        isEditMode = isEditMode,
+                        isSuggesting = isSuggesting,
                         onBack = onBack,
                         onRenameClick = {
                             renameDraft = doc?.title ?: ""
                             showRenameDialog = true
                         },
+                        onSetEditingMode = setEditingMode,
+                        onSetViewingMode = setViewingMode,
+                        onSetSuggestingMode = setSuggestingMode,
                         onOpenInsert = { showInsertSheet = true },
                         onOpenComments = { showFormatSheet = false; showSmartSheet = false; showOutlineSheet = false; showCommentsSheet = !showCommentsSheet },
                         onShareExport = { showExportDialog = true },
@@ -328,22 +378,30 @@ fun EditorScreen(
                             }
                         }
                     )
-                    TabletSegmentedFormattingBar(
-                        state = selectionState,
-                        fontSizePt = fontSizePt,
-                        isSuggesting = isSuggesting,
-                        controller = viewModel.controller,
-                        onChangeFontSize = viewModel::changeFontSize,
-                        onOpenFormatSheet = { showSmartSheet = false; showOutlineSheet = false; showCommentsSheet = false; showFormatSheet = !showFormatSheet },
-                        onOpenInsertLink = {
-                            linkTextDraft = selectionState.selectedText
-                            linkUrlDraft = ""
-                            showLinkDialog = true
-                        },
-                        onToggleMarkups = { viewModel.controller.toggleMarkupsMode() },
-                        isFormatPanelOpen = showFormatSheet,
-                        onToggleSuggesting = viewModel::toggleSuggestingMode
-                    )
+                    AnimatedVisibility(
+                        visible = isEditMode && isWebViewLoaded,
+                        enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                        exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(150))
+                    ) {
+                        TabletSegmentedFormattingBar(
+                            state = selectionState,
+                            fontSizePt = fontSizePt,
+                            isSuggesting = isSuggesting,
+                            controller = viewModel.controller,
+                            onChangeFontSize = viewModel::changeFontSize,
+                            onOpenFormatSheet = { showSmartSheet = false; showOutlineSheet = false; showCommentsSheet = false; showFormatSheet = !showFormatSheet },
+                            onOpenInsertLink = {
+                                linkTextDraft = selectionState.selectedText
+                                linkUrlDraft = ""
+                                showLinkDialog = true
+                            },
+                            onToggleMarkups = { viewModel.controller.toggleMarkupsMode() },
+                            isFormatPanelOpen = showFormatSheet,
+                            onSetEditingMode = setEditingMode,
+                            onSetViewingMode = setViewingMode,
+                            onSetSuggestingMode = setSuggestingMode
+                        )
+                    }
                 } else {
                     EditorTopActionBar(
                         title = doc?.title ?: "Loading...",
@@ -410,9 +468,14 @@ fun EditorScreen(
             }
         },
         floatingActionButton = {
-            if (!isEditMode) {
+            AnimatedVisibility(
+                visible = !isEditMode && isWebViewLoaded,
+                enter = scaleIn(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                exit = scaleOut(tween(160)) + fadeOut(tween(140))
+            ) {
                 FloatingActionButton(
                     onClick = { viewModel.enterEditMode() },
+                    shape = RoundedCornerShape(16.dp),
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer
                 ) {
@@ -468,7 +531,13 @@ fun EditorScreen(
                 .fillMaxSize()
         ) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = pageAlpha
+                        scaleX = pageScale
+                        scaleY = pageScale
+                    },
                 factory = { ctx ->
                     WebView(ctx).apply {
                         setBackgroundColor(if (isDarkCanvas) 0xFF1E1F20.toInt() else 0xFFEEF1F5.toInt())
@@ -495,6 +564,7 @@ fun EditorScreen(
                                 viewModel.controller.webView = view
                                 viewModel.onWebViewReady()
                                 viewModel.controller.setDarkCanvas(isDarkCanvas, doc?.pageColorHex ?: "#FFFFFF")
+                                isWebViewLoaded = true
                             }
                         }
                         loadUrl("file:///android_asset/editor/index.html")
@@ -504,6 +574,19 @@ fun EditorScreen(
                     wv.setBackgroundColor(if (isDarkCanvas) 0xFF1E1F20.toInt() else 0xFFEEF1F5.toInt())
                 }
             )
+            AnimatedVisibility(
+                visible = !isWebViewLoaded,
+                exit = fadeOut(tween(220))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(if (isDarkCanvas) Color(0xFF1E1F20) else Color(0xFFEEF1F5)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(strokeWidth = 3.dp)
+                }
+            }
             if (isWideScreen && !showLeftTabsPanel) {
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -831,6 +914,7 @@ fun EditorScreen(
             },
             onInsertImageFromCamera = { cameraLauncher.launch(null) },
             onInsertTable = { showTableDialog = true },
+                onToggleMarkups = { viewModel.controller.toggleMarkupsMode() },
             onInsertHorizontalLine = { viewModel.controller.insertHorizontalLine() },
             onInsertPageBreak = { viewModel.controller.insertPageBreak() },
             onInsertPageNumber = { showPageNumDialog = true },
