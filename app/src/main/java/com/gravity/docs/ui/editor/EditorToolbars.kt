@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,6 +27,8 @@ import androidx.compose.material.icons.automirrored.filled.FormatListBulleted
 import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.BorderColor
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
@@ -58,6 +61,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -345,7 +349,7 @@ fun DocumentTabsBottomBar(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Document tabs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    TextButton(onClick = { onAddTab("Tab ${tabs.size + 1}", null) }) {
+                    TextButton(onClick = { onAddTab("", null) }) {
                         Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Add tab")
@@ -378,7 +382,7 @@ fun DocumentTabsBottomBar(
                                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
                                         DropdownMenuItem(text = { Text("Add subtab") }, onClick = {
                                             menuOpen = false
-                                            onAddTab("${tab.title} Subtab", tab.id)
+                                            onAddTab("", tab.id)
                                         })
                                         DropdownMenuItem(text = { Text("Rename") }, onClick = {
                                             menuOpen = false
@@ -558,8 +562,30 @@ fun TabletSegmentedFormattingBar(
         Box {
             PillDropdown(text = currentStyleLabel) { showStyleMenu = true }
             DropdownMenu(expanded = showStyleMenu, onDismissRequest = { showStyleMenu = false }) {
-                listOf("p" to "Normal text", "title" to "Title", "subtitle" to "Subtitle", "h1" to "Heading 1", "h2" to "Heading 2", "h3" to "Heading 3").forEach { (tag, lbl) ->
-                    DropdownMenuItem(text = { Text(lbl) }, onClick = { controller.applyStyle(tag); showStyleMenu = false })
+                listOf(
+                    Triple("p", "Normal text", 11),
+                    Triple("title", "Title", 26),
+                    Triple("subtitle", "Subtitle", 15),
+                    Triple("h1", "Heading 1", 20),
+                    Triple("h2", "Heading 2", 16),
+                    Triple("h3", "Heading 3", 14),
+                    Triple("h4", "Heading 4", 12),
+                    Triple("h5", "Heading 5", 11),
+                    Triple("h6", "Heading 6", 11)
+                ).forEach { (tag, lbl, autoPt) ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                lbl,
+                                fontWeight = if (tag.startsWith("h") || tag == "title") FontWeight.SemiBold else FontWeight.Normal
+                            )
+                        },
+                        onClick = {
+                            controller.applyStyle(tag)
+                            onChangeFontSize(autoPt - fontSizePt)
+                            showStyleMenu = false
+                        }
+                    )
                 }
             }
         }
@@ -578,8 +604,18 @@ fun TabletSegmentedFormattingBar(
         Box {
             PillDropdown(text = "$fontSizePt") { showSizeMenu = true }
             DropdownMenu(expanded = showSizeMenu, onDismissRequest = { showSizeMenu = false }) {
-                listOf(9, 10, 11, 12, 14, 16, 18, 24, 32).forEach { sz ->
-                    DropdownMenuItem(text = { Text("$sz pt") }, onClick = {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    TextButton(onClick = { onChangeFontSize(-1) }) { Text("−", fontWeight = FontWeight.Bold) }
+                    Text("$fontSizePt", fontWeight = FontWeight.Bold)
+                    TextButton(onClick = { onChangeFontSize(1) }) { Text("+", fontWeight = FontWeight.Bold) }
+                }
+                HorizontalDivider()
+                listOf(8, 9, 10, 11, 12, 14, 18, 24, 30, 36, 48, 60, 72).forEach { sz ->
+                    DropdownMenuItem(text = { Text("$sz") }, onClick = {
                         onChangeFontSize(sz - fontSizePt)
                         showSizeMenu = false
                     })
@@ -722,5 +758,115 @@ private fun PillDropdown(text: String, onClick: () -> Unit) {
             Spacer(Modifier.width(4.dp))
             Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
         }
+    }
+}
+
+
+@Composable
+fun LeftDockedDocumentTabsPanel(
+    tabs: List<DocumentTabEntity>,
+    activeTab: DocumentTabEntity?,
+    onSelectTab: (DocumentTabEntity) -> Unit,
+    onAddTab: (title: String, parentId: String?) -> Unit,
+    onRenameTab: (DocumentTabEntity, String) -> Unit,
+    onDuplicateTab: (DocumentTabEntity) -> Unit,
+    onDeleteTab: (DocumentTabEntity) -> Unit,
+    onMoveTab: (String, Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var tabToRename by remember { mutableStateOf<DocumentTabEntity?>(null) }
+    var renameText by remember { mutableStateOf("") }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 4.dp,
+        shadowElevation = 6.dp,
+        modifier = Modifier
+            .width(265.dp)
+            .fillMaxHeight()
+            .padding(top = 6.dp, bottom = 12.dp, start = 12.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxHeight()) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Document tabs", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
+            }
+            HorizontalDivider()
+            LazyColumn(modifier = Modifier.weight(1f).padding(vertical = 6.dp)) {
+                items(tabs, key = { it.id }) { tab ->
+                    var menuOpen by remember { mutableStateOf(false) }
+                    val isSub = tab.parentTabId != null
+                    val isSelected = tab.id == activeTab?.id
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = if (isSub) 24.dp else 8.dp, end = 8.dp, top = 2.dp, bottom = 2.dp)
+                            .clickable { onSelectTab(tab) }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Default.Description,
+                                contentDescription = null,
+                                tint = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = tab.title,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box {
+                                IconButton(onClick = { menuOpen = true }, modifier = Modifier.size(28.dp)) {
+                                    Icon(Icons.Default.MoreVert, contentDescription = "Tab options", modifier = Modifier.size(18.dp))
+                                }
+                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                                    DropdownMenuItem(text = { Text("Add subtab") }, onClick = { menuOpen = false; onAddTab("", tab.id) })
+                                    if (tabs.size > 1) {
+                                        DropdownMenuItem(text = { Text("Delete") }, onClick = { menuOpen = false; onDeleteTab(tab) })
+                                    }
+                                    DropdownMenuItem(text = { Text("Duplicate") }, onClick = { menuOpen = false; onDuplicateTab(tab) })
+                                    DropdownMenuItem(text = { Text("Rename") }, onClick = { menuOpen = false; tabToRename = tab; renameText = tab.title })
+                                    DropdownMenuItem(text = { Text("Move up") }, onClick = { menuOpen = false; onMoveTab(tab.id, true) })
+                                    DropdownMenuItem(text = { Text("Move down") }, onClick = { menuOpen = false; onMoveTab(tab.id, false) })
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider()
+            FilledTonalButton(
+                onClick = { onAddTab("", null) },
+                shape = RoundedCornerShape(24.dp),
+                modifier = Modifier.fillMaxWidth().padding(14.dp)
+            ) {
+                Icon(Icons.Default.Add, null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Add tab")
+            }
+        }
+    }
+
+    tabToRename?.let { tab ->
+        AlertDialog(
+            onDismissRequest = { tabToRename = null },
+            title = { Text("Rename tab") },
+            text = { OutlinedTextField(value = renameText, onValueChange = { renameText = it }, singleLine = true) },
+            confirmButton = { TextButton(onClick = { onRenameTab(tab, renameText); tabToRename = null }) { Text("Save") } },
+            dismissButton = { TextButton(onClick = { tabToRename = null }) { Text("Cancel") } }
+        )
     }
 }
