@@ -75,15 +75,25 @@
   #gravity-markup-canvas.drawing { pointer-events: auto; touch-action: none; }
   #gravity-markup-bar {
     position: fixed; left: 12px; top: 50%; transform: translateY(-50%);
-    z-index: 65; display: none; flex-direction: column; gap: 8px;
-    background: #1e1f20; padding: 10px 6px; border-radius: 26px;
-    box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+    z-index: 95; display: none; flex-direction: column; align-items: center; gap: 6px;
+    background: #1e1f20; padding: 10px 7px; border-radius: 28px;
+    border: 1px solid #3c4043;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.55);
+    max-height: 88vh; overflow-y: auto;
   }
   .gm-btn {
     width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
     color: #e3e3e3; font-family: Arial, sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; user-select: none;
+    flex-shrink: 0;
   }
   .gm-btn.active { background: #1a73e8; color: #ffffff; }
+  .gm-sep { width: 22px; height: 1px; background: #3c4043; margin: 2px 0; flex-shrink: 0; }
+  .gm-colors { display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
+  .gm-swatch {
+    width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent; box-sizing: border-box; flex-shrink: 0;
+  }
+  .gm-swatch.active { border-color: #ffffff; transform: scale(1.15); }
 
   #editor h1.doc-title { font-size: 24pt; font-weight: 400; margin: 0 0 8px; }
   #editor p.doc-subtitle { font-size: 14pt; color: #5f6368; margin: 0 0 14px; }
@@ -425,6 +435,26 @@
       <span id="gt-del-col" class="gt-del">Delete col</span>
       <span id="gt-del-tbl" class="gt-del">Delete table</span>
     </div>
+  </div>
+  <canvas id="gravity-markup-canvas"></canvas>
+  <div id="gravity-markup-bar" role="toolbar" aria-label="Markups drawing tools">
+    <div id="gm-pen" class="gm-btn active" title="Pen">&#9998;</div>
+    <div id="gm-hi" class="gm-btn" title="Highlighter">&#128397;</div>
+    <div id="gm-era" class="gm-btn" title="Eraser">&#9003;</div>
+    <div class="gm-sep"></div>
+    <div class="gm-colors">
+      <div class="gm-swatch active" data-color="#ef4444" style="background:#ef4444;" title="Red"></div>
+      <div class="gm-swatch" data-color="#3b82f6" style="background:#3b82f6;" title="Blue"></div>
+      <div class="gm-swatch" data-color="#22c55e" style="background:#22c55e;" title="Green"></div>
+      <div class="gm-swatch" data-color="#facc15" style="background:#facc15;" title="Yellow"></div>
+      <div class="gm-swatch" data-color="#ffffff" style="background:#ffffff;border-color:#5f6368;" title="White"></div>
+    </div>
+    <div class="gm-sep"></div>
+    <div id="gm-undo" class="gm-btn" title="Undo stroke">&#8630;</div>
+    <div id="gm-eye" class="gm-btn" title="Show/Hide markups">&#128065;</div>
+    <div id="gm-clr" class="gm-btn" title="Clear all">&#128465;</div>
+    <div id="gm-stamp" class="gm-btn" title="Insert drawing into document" style="color:#6ce0a0;">&#10003;</div>
+    <div id="gm-close" class="gm-btn" title="Close Markups" style="color:#f87171;">&#10005;</div>
   </div>
 
 <script>
@@ -873,12 +903,20 @@
       } else {
         editor.style.maxWidth = '100%';
       }
-      if (pageColorHex && pageColorHex !== '#FFFFFF') {
+      if (pageColorHex && pageColorHex.toUpperCase() !== '#FFFFFF') {
         editor.style.backgroundColor = pageColorHex;
+        const m = /^#?([0-9a-f]{6})$/i.exec(pageColorHex.trim());
+        if (m) {
+          const n = parseInt(m[1], 16);
+          const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+          editor.style.color = lum > 0.52 ? '#1f1f1f' : '#e3e3e3';
+        }
       } else if (document.body.classList.contains('dark-canvas')) {
         editor.style.backgroundColor = '#000000';
+        editor.style.color = '#e3e3e3';
       } else {
         editor.style.backgroundColor = '#ffffff';
+        editor.style.color = '#1f1f1f';
       }
     },
     setColumns(count, showRule) {
@@ -896,18 +934,36 @@
       cv.classList.toggle('drawing', on);
       bar.style.display = on ? 'flex' : 'none';
       if (on) {
-        cv.width = Math.max(window.innerWidth, document.documentElement.clientWidth || 800);
-        cv.height = Math.max(window.innerHeight, document.documentElement.clientHeight || 600);
+        const targetW = Math.max(window.innerWidth, document.documentElement.clientWidth || 800);
+        const targetH = Math.max(window.innerHeight, document.documentElement.clientHeight || 600);
+        if (cv.width !== targetW || cv.height !== targetH) {
+          let prev = null;
+          if (cv.width > 0 && cv.height > 0) {
+            prev = document.createElement('canvas');
+            prev.width = cv.width; prev.height = cv.height;
+            prev.getContext('2d').drawImage(cv, 0, 0);
+          }
+          cv.width = targetW;
+          cv.height = targetH;
+          if (prev) cv.getContext('2d').drawImage(prev, 0, 0);
+        }
       }
-      notifyBridge('onSmartToolResult', on ? 'Markups drawing ON (Pen / Highlighter / Eraser)' : 'Markups drawing OFF');
+      notifyBridge('onSmartToolResult', on ? 'Markups ON — draw with Pen, Highlighter or Eraser' : 'Markups OFF');
     },
     setDarkCanvas(isDark, pageColorHex) {
       document.documentElement.classList.toggle('dark-canvas', !!isDark);
       document.body.classList.toggle('dark-canvas', !!isDark);
-      if (pageColorHex && pageColorHex !== '#FFFFFF') {
+      if (pageColorHex && pageColorHex.toUpperCase() !== '#FFFFFF') {
         editor.style.backgroundColor = pageColorHex;
+        const m = /^#?([0-9a-f]{6})$/i.exec(pageColorHex.trim());
+        if (m) {
+          const n = parseInt(m[1], 16);
+          const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+          editor.style.color = lum > 0.52 ? '#1f1f1f' : '#e3e3e3';
+        }
       } else {
         editor.style.backgroundColor = isDark ? '#000000' : '#ffffff';
+        editor.style.color = isDark ? '#e3e3e3' : '#1f1f1f';
       }
     },
     exec(cmd, val) {
@@ -1023,9 +1079,9 @@
       document.execCommand('insertHTML', false, '<a href="' + safeUrl.replace(/"/g, '&quot;') + '">' + (text || safeUrl) + '</a>&nbsp;');
       scheduleSave();
     },
-    insertImage(src) { editor.focus(); document.execCommand('insertHTML', false, '<p><img src="' + src + '" style="width:85%;" /></p><p><br></p>'); scheduleSave(); },
+    insertImage(src) { restoreSavedSelection(); document.execCommand('insertHTML', false, '<p><img src="' + src + '" style="width:85%;" /></p><p><br></p>'); scheduleSave(); },
     insertTable(rows, cols) {
-      editor.focus();
+      restoreSavedSelection();
       let html = '<table>';
       for (let r = 0; r < rows; r++) { html += '<tr>'; for (let c = 0; c < cols; c++) html += '<td><br></td>'; html += '</tr>'; }
       html += '</table><p><br></p>';
@@ -1198,14 +1254,14 @@
     },
     insertFootnote(noteText) {
       footnoteCounter++;
-      editor.focus();
+      restoreSavedSelection();
       document.execCommand('insertHTML', false, '<sup class="gravity-footnote-ref">[' + footnoteCounter + ']</sup>');
       let box = editor.querySelector('.gravity-footnotes');
       if (!box) { box = document.createElement('div'); box.className = 'gravity-footnotes'; editor.appendChild(box); }
       const p = document.createElement('p'); p.textContent = '[' + footnoteCounter + '] ' + (noteText || 'Footnote text');
       box.appendChild(p); scheduleSave();
     },
-    insertDropdownChip(label, colorHex) { editor.focus(); document.execCommand('insertHTML', false, '<span class="gravity-chip" style="background:' + (colorHex || '#1a73e8') + ';">' + label + ' &#9662;</span>&nbsp;'); scheduleSave(); },
+    insertDropdownChip(label, colorHex) { restoreSavedSelection(); document.execCommand('insertHTML', false, '<span class="gravity-chip" style="background:' + (colorHex || '#1a73e8') + ';">' + label + ' &#9662;</span>&nbsp;'); scheduleSave(); },
     extractOutline() {
       const items = [];
       editor.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((h, idx) => {
@@ -1405,15 +1461,32 @@
     }
   };
 
-  // Freehand Markups Drawing Engine
+  // Freehand Markups Drawing Engine (Pen / Highlighter / Eraser / Colors / Undo / Stamp)
   (function initMarkups() {
     const cv = document.getElementById('gravity-markup-canvas');
     if (!cv) return;
     const ctx = cv.getContext('2d');
-    let tool = 'pen', drawing = false, hidden = false;
+    let tool = 'pen', penColor = '#ef4444', drawing = false, hidden = false;
+    const undoStack = [];
+    function hexToRgba(hex, alpha) {
+      const m = /^#?([0-9a-f]{6})$/i.exec(hex);
+      if (!m) return 'rgba(250,204,21,' + alpha + ')';
+      const n = parseInt(m[1], 16);
+      return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
+    }
+    function pushUndo() {
+      if (cv.width <= 0 || cv.height <= 0) return;
+      try {
+        undoStack.push(ctx.getImageData(0, 0, cv.width, cv.height));
+        if (undoStack.length > 20) undoStack.shift();
+      } catch (e) {}
+    }
     function setTool(t) {
       tool = t;
-      ['gm-pen','gm-hi','gm-era'].forEach(id => document.getElementById(id).classList.remove('active'));
+      ['gm-pen','gm-hi','gm-era'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('active');
+      });
       if (t === 'pen') document.getElementById('gm-pen').classList.add('active');
       if (t === 'hi') document.getElementById('gm-hi').classList.add('active');
       if (t === 'era') document.getElementById('gm-era').classList.add('active');
@@ -1421,26 +1494,67 @@
     document.getElementById('gm-pen').onclick = () => setTool('pen');
     document.getElementById('gm-hi').onclick = () => setTool('hi');
     document.getElementById('gm-era').onclick = () => setTool('era');
-    document.getElementById('gm-eye').onclick = () => { hidden = !hidden; cv.style.opacity = hidden ? '0' : '1'; };
-    document.getElementById('gm-clr').onclick = () => ctx.clearRect(0, 0, cv.width, cv.height);
+    document.querySelectorAll('#gravity-markup-bar .gm-swatch').forEach(sw => {
+      sw.onclick = () => {
+        penColor = sw.getAttribute('data-color') || '#ef4444';
+        document.querySelectorAll('#gravity-markup-bar .gm-swatch').forEach(s => s.classList.remove('active'));
+        sw.classList.add('active');
+        if (tool === 'era') setTool('pen');
+      };
+    });
+    document.getElementById('gm-undo').onclick = () => {
+      if (!undoStack.length) return;
+      const snap = undoStack.pop();
+      ctx.putImageData(snap, 0, 0);
+    };
+    document.getElementById('gm-eye').onclick = () => {
+      hidden = !hidden;
+      cv.style.opacity = hidden ? '0' : '1';
+      document.getElementById('gm-eye').classList.toggle('active', hidden);
+    };
+    document.getElementById('gm-clr').onclick = () => {
+      pushUndo();
+      ctx.clearRect(0, 0, cv.width, cv.height);
+    };
+    document.getElementById('gm-stamp').onclick = () => {
+      if (cv.width <= 0 || cv.height <= 0) return;
+      const dataUrl = cv.toDataURL('image/png');
+      window.GravityEditor.toggleMarkupsMode(false);
+      window.GravityEditor.insertImage(dataUrl);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      undoStack.length = 0;
+      notifyBridge('onSmartToolResult', 'Drawing inserted into document');
+    };
     document.getElementById('gm-close').onclick = () => window.GravityEditor.toggleMarkupsMode(false);
     cv.addEventListener('pointerdown', (e) => {
       if (!cv.classList.contains('drawing')) return;
-      drawing = true; ctx.beginPath(); ctx.moveTo(e.clientX, e.clientY);
+      e.preventDefault();
+      pushUndo();
+      drawing = true;
+      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+      ctx.beginPath();
+      ctx.moveTo(e.clientX, e.clientY);
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (tool === 'era') {
+        ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 24;
+      } else if (tool === 'hi') {
+        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = hexToRgba(penColor, 0.35); ctx.lineWidth = 18;
+      } else {
+        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = penColor; ctx.lineWidth = 3.5;
+      }
+      ctx.lineTo(e.clientX + 0.1, e.clientY + 0.1);
+      ctx.stroke();
     });
     cv.addEventListener('pointermove', (e) => {
       if (!drawing) return;
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (tool === 'era') {
-        ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 22;
-      } else if (tool === 'hi') {
-        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(250, 204, 21, 0.35)'; ctx.lineWidth = 18;
-      } else {
-        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 3.5;
-      }
-      ctx.lineTo(e.clientX, e.clientY); ctx.stroke();
+      e.preventDefault();
+      ctx.lineTo(e.clientX, e.clientY);
+      ctx.stroke();
     });
-    window.addEventListener('pointerup', () => { drawing = false; });
+    const endDraw = () => { drawing = false; };
+    cv.addEventListener('pointerup', endDraw);
+    cv.addEventListener('pointercancel', endDraw);
+    window.addEventListener('pointerup', endDraw);
   })();
 
 })();
