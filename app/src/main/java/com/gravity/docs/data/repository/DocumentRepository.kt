@@ -156,16 +156,37 @@ class DocumentRepository(
         dao.updateDocument(doc.copy(previewSnippet = snippet, updatedAt = now))
     }
 
-    suspend fun addTab(docId: String, title: String, parentTabId: String? = null): DocumentTabEntity {
+    suspend fun addTab(docId: String, title: String = "", parentTabId: String? = null): DocumentTabEntity {
         val existing = dao.getTabsForDocumentOnce(docId)
+        // Exact Google Docs sequential naming: find smallest unused Tab N (Tab 1, Tab 2, Tab 3...)
+        val usedNumbers = existing.mapNotNull { tab ->
+            Regex("^Tab (\\d+)$").matchEntire(tab.title.trim())?.groupValues?.get(1)?.toIntOrNull()
+        }.toSet()
+        var nextNum = 1
+        while (nextNum in usedNumbers) nextNum++
+        val cleanTitle = title.trim().ifBlank { "Tab $nextNum" }
+
+        // Insert subtab immediately after its parent & siblings; main tabs go at the end
+        val insertIndex = if (parentTabId != null) {
+            val lastSiblingIdx = existing.indexOfLast { it.id == parentTabId || it.parentTabId == parentTabId }
+            if (lastSiblingIdx >= 0) lastSiblingIdx + 1 else existing.size
+        } else {
+            existing.size
+        }
+
+        val mutable = existing.toMutableList()
         val newTab = DocumentTabEntity(
             documentId = docId,
             parentTabId = parentTabId,
-            title = title.ifBlank { "Tab ${existing.size + 1}" },
-            sortOrder = existing.size,
+            title = cleanTitle,
+            sortOrder = insertIndex,
             updatedAt = System.currentTimeMillis()
         )
-        dao.insertTab(newTab)
+        mutable.add(insertIndex, newTab)
+        mutable.forEachIndexed { i, t ->
+            if (t.id == newTab.id) dao.insertTab(t.copy(sortOrder = i))
+            else if (t.sortOrder != i) dao.updateTab(t.copy(sortOrder = i))
+        }
         return newTab
     }
 
