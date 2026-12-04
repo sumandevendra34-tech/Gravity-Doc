@@ -137,6 +137,10 @@ fun EditorScreen(
     var showWordCountDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
     var showBacklinksSheet by remember { mutableStateOf(false) }
+    var showLeftTabsPanel by remember { mutableStateOf(false) }
+    var insertTableInline by remember { mutableStateOf(false) }
+    var inlineTblCols by remember { mutableStateOf(3) }
+    var inlineTblRows by remember { mutableStateOf(3) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showLinkDialog by remember { mutableStateOf(false) }
@@ -216,7 +220,38 @@ fun EditorScreen(
                         },
                         onOpenMore = { showMoreSheet = true },
                         insertDropdownContent = {
-                            DropdownMenu(expanded = showInsertSheet && isWideScreen, onDismissRequest = { showInsertSheet = false }) {
+                            DropdownMenu(expanded = showInsertSheet && isWideScreen, onDismissRequest = { showInsertSheet = false; insertTableInline = false }) {
+                                if (insertTableInline) {
+                                    Column(modifier = Modifier.width(230.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { insertTableInline = false }) {
+                                            Text("← Table", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                        }
+                                        HorizontalDivider()
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Columns")
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                TextButton(onClick = { if (inlineTblCols > 1) inlineTblCols-- }) { Text("−") }
+                                                Text("$inlineTblCols", fontWeight = FontWeight.Bold)
+                                                TextButton(onClick = { if (inlineTblCols < 10) inlineTblCols++ }) { Text("+") }
+                                            }
+                                        }
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Rows")
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                TextButton(onClick = { if (inlineTblRows > 1) inlineTblRows-- }) { Text("−") }
+                                                Text("$inlineTblRows", fontWeight = FontWeight.Bold)
+                                                TextButton(onClick = { if (inlineTblRows < 20) inlineTblRows++ }) { Text("+") }
+                                            }
+                                        }
+                                        androidx.compose.material3.Button(
+                                            onClick = {
+                                                viewModel.controller.insertTable(inlineTblRows, inlineTblCols)
+                                                insertTableInline = false; showInsertSheet = false
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) { Text("Insert table") }
+                                    }
+                                } else {
                                 DropdownMenuItem(text = { Text("Link") }, onClick = {
                                     showInsertSheet = false; linkTextDraft = selectionState.selectedText; linkUrlDraft = ""; showLinkDialog = true
                                 })
@@ -229,7 +264,7 @@ fun EditorScreen(
                                 DropdownMenuItem(text = { Text("Image (From camera)") }, onClick = {
                                     showInsertSheet = false; cameraLauncher.launch(null)
                                 })
-                                DropdownMenuItem(text = { Text("Table") }, onClick = { showInsertSheet = false; showTableDialog = true })
+                                DropdownMenuItem(text = { Text("Table") }, onClick = { insertTableInline = true })
                                 DropdownMenuItem(text = { Text("Markups (Draw)") }, onClick = { showInsertSheet = false; viewModel.controller.toggleMarkupsMode() })
                                 DropdownMenuItem(text = { Text("Horizontal line") }, onClick = { showInsertSheet = false; viewModel.controller.insertHorizontalLine() })
                                 if (doc?.isPageless != true) {
@@ -238,6 +273,7 @@ fun EditorScreen(
                                 }
                                 DropdownMenuItem(text = { Text("Footnote") }, onClick = { showInsertSheet = false; footnoteDraft = ""; showFootnoteDialog = true })
                                 DropdownMenuItem(text = { Text("Dropdown chip (@)") }, onClick = { showInsertSheet = false; viewModel.triggerAtMenu() })
+                                }
                             }
                         },
                         moreDropdownContent = {
@@ -265,6 +301,7 @@ fun EditorScreen(
                                     onClick = { viewModel.toggleSuggestingMode() }
                                 )
                                 HorizontalDivider()
+                                DropdownMenuItem(text = { Text("Document tabs") }, onClick = { showMoreSheet = false; showLeftTabsPanel = !showLeftTabsPanel })
                                 DropdownMenuItem(text = { Text("Document outline") }, onClick = {
                                     showMoreSheet = false; showFormatSheet = false; showSmartSheet = false; showCommentsSheet = false
                                     viewModel.controller.requestOutline(); showOutlineSheet = true
@@ -392,7 +429,7 @@ fun EditorScreen(
                         onOpenTextColor = { showFormatSheet = true }
                     )
                 }
-                if (tabs.isNotEmpty()) {
+                if (tabs.isNotEmpty() && !isWideScreen) {
                     DocumentTabsBottomBar(
                         tabs = tabs,
                         activeTab = activeTab,
@@ -412,6 +449,19 @@ fun EditorScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
+            if (isWideScreen && showLeftTabsPanel) {
+                LeftDockedDocumentTabsPanel(
+                    tabs = tabs,
+                    activeTab = activeTab,
+                    onSelectTab = viewModel::selectTab,
+                    onAddTab = viewModel::addTab,
+                    onRenameTab = viewModel::renameTab,
+                    onDuplicateTab = viewModel::duplicateTab,
+                    onDeleteTab = viewModel::deleteTab,
+                    onMoveTab = viewModel::moveTab,
+                    onDismiss = { showLeftTabsPanel = false }
+                )
+            }
         Box(
             modifier = Modifier
                 .weight(1f)
@@ -454,19 +504,26 @@ fun EditorScreen(
                     wv.setBackgroundColor(if (isDarkCanvas) 0xFF1E1F20.toInt() else 0xFFEEF1F5.toInt())
                 }
             )
-            if (isWideScreen) {
-                SmallFloatingActionButton(
-                    onClick = {
-                        viewModel.controller.requestOutline()
-                        showOutlineSheet = true
-                    },
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            if (isWideScreen && !showLeftTabsPanel) {
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    shadowElevation = 4.dp,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(16.dp)
+                        .clickable { showLeftTabsPanel = true }
                 ) {
-                    Icon(Icons.Default.Menu, contentDescription = "Document outline")
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.Menu, contentDescription = "Document tabs")
+                        if (tabs.size > 1) {
+                            Text("${tabs.size}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
             }
         }
