@@ -164,7 +164,7 @@ class EditorController {
     fun applyPageSetup(pageless: Boolean, printLayout: Boolean, orientation: String, pageColor: String, paperSize: String = "A4") =
         eval("window.GravityEditor && window.GravityEditor.applyPageSetup($pageless, $printLayout, ${q(orientation)}, ${q(pageColor)}, ${q(paperSize)});")
     fun setColumns(count: Int, showRule: Boolean) = eval("window.GravityEditor && window.GravityEditor.setColumns($count, $showRule);")
-    fun toggleMarkupsMode(enable: Boolean? = null) = eval("window.GravityEditor && window.GravityEditor.toggleMarkupsMode(${enable ?: "undefined"});")
+    fun toggleMarkupsMode(enable: Boolean? = null) = if (enable == null) eval("window.GravityEditor && window.GravityEditor.toggleMarkupsMode();") else eval("window.GravityEditor && window.GravityEditor.toggleMarkupsMode($enable);")
     fun setDarkCanvas(isDark: Boolean, pageColor: String) =
         eval("window.GravityEditor && window.GravityEditor.setDarkCanvas($isDark, ${q(pageColor)});")
 
