@@ -9,7 +9,6 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -378,7 +377,7 @@ fun EditorScreen(
                             }
                         }
                     )
-                    AnimatedVisibility(
+                    androidx.compose.animation.AnimatedVisibility(
                         visible = isEditMode && isWebViewLoaded,
                         enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
                         exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(150))
@@ -468,7 +467,7 @@ fun EditorScreen(
             }
         },
         floatingActionButton = {
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = !isEditMode && isWebViewLoaded,
                 enter = scaleIn(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
                 exit = scaleOut(tween(160)) + fadeOut(tween(140))
@@ -574,7 +573,7 @@ fun EditorScreen(
                     wv.setBackgroundColor(if (isDarkCanvas) 0xFF1E1F20.toInt() else 0xFFEEF1F5.toInt())
                 }
             )
-            AnimatedVisibility(
+            androidx.compose.animation.AnimatedVisibility(
                 visible = !isWebViewLoaded,
                 exit = fadeOut(tween(220))
             ) {
