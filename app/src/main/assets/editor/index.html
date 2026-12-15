@@ -201,6 +201,31 @@
   code.gravity-inline-code { background: rgba(148, 163, 184, 0.22); padding: 1px 5px; border-radius: 4px; font-family: "Courier New", monospace; font-size: 0.92em; }
   .gravity-callout { margin: 10px 0; padding: 10px 14px; border-left: 4px solid #1a73e8; background: var(--callout-bg); border-radius: 0 6px 6px 0; }
   blockquote.gravity-quote { margin: 10px 0; padding: 6px 14px; border-left: 3px solid #9aa0a6; color: #5f6368; font-style: italic; }
+  .cm-svg-op { display: inline-block; line-height: 0; }
+  .glx-multiline { display: inline-block; text-align: left; line-height: 1.65; }
+  .gravity-formula-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0; padding: 8px 12px; background: rgba(26, 115, 232, 0.05); border-radius: 8px; border: 1px solid rgba(26, 115, 232, 0.16); }
+  .gravity-formula-main { flex: 1; text-align: center; overflow-x: auto; }
+  .gravity-formula-main .gravity-math-display { margin: 0 auto; padding: 2px 4px; }
+  .gravity-eq-num { font-family: Georgia, serif; font-size: 10pt; opacity: 0.72; white-space: nowrap; user-select: none; }
+  .gravity-unit-banner { margin: 16px 0 12px; padding: 12px 16px; border-radius: 10px; background: linear-gradient(135deg, rgba(26,115,232,0.12), rgba(16,185,129,0.1)); border-left: 4px solid #1a73e8; }
+  .gravity-unit-title { font-size: 14pt; font-weight: 700; color: #1a73e8; }
+  .gravity-unit-syl { margin: 6px 0 0; padding-left: 18px; font-size: 10pt; opacity: 0.9; }
+  .gravity-mcq-card, .gravity-example-box, .gravity-theorem-box, .gravity-exam-callout, .gravity-reg-card { margin: 12px 0; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--border-color); }
+  .gravity-mcq-card { background: rgba(59, 130, 246, 0.06); border-left: 4px solid #2563eb; }
+  .gravity-mcq-q { font-weight: 600; margin-bottom: 6px; }
+  .gravity-mcq-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 12px; margin: 4px 0; }
+  .gravity-mcq-opt { font-size: 10.5pt; padding: 2px 0; }
+  .gravity-mcq-ans { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--border-color); color: #15803d; font-size: 10.5pt; }
+  .gravity-example-box { background: rgba(16, 185, 129, 0.07); border-left: 4px solid #059669; }
+  .gravity-theorem-box { background: rgba(139, 92, 246, 0.07); border-left: 4px solid #7c3aed; }
+  .gravity-exam-callout { background: rgba(245, 158, 11, 0.09); border-left: 4px solid #d97706; }
+  .gravity-box-title { font-weight: 700; margin-bottom: 6px; }
+  .gravity-reg-card { background: rgba(15, 23, 42, 0.04); }
+  .gravity-reg-head { font-weight: 700; font-size: 10.5pt; margin-bottom: 8px; color: #1a73e8; }
+  .gravity-reg-grid { display: flex; flex-wrap: wrap; gap: 4px; }
+  .gravity-reg-bit { flex: 1 1 56px; border: 1px solid var(--border-color); border-radius: 6px; text-align: center; padding: 4px 6px; background: var(--page-bg); }
+  .gravity-reg-idx { display: block; font-size: 8.5pt; opacity: 0.65; }
+  .gravity-reg-val { display: block; font-weight: 700; font-size: 10pt; font-family: monospace; }
 
 
   /* --- GRAVITY FEATURE 3: OFFLINE CODE-TO-DIAGRAM CSS --- */
@@ -1360,19 +1385,24 @@
       const parts = [];
       if (st.headings) parts.push(`${st.headings} heading(s)`);
       if (st.tables) parts.push(`${st.tables} table(s)`);
+      if (st.formulas) parts.push(`${st.formulas} formula(s)`);
+      if (st.diagrams) parts.push(`${st.diagrams} diagram(s)`);
+      if (st.boxes) parts.push(`${st.boxes} study box(es)`);
       if (st.codeBlocks) parts.push(`${st.codeBlocks} code block(s)`);
       if (st.lists) parts.push(`${st.lists} list(s)`);
       if (st.callouts) parts.push(`${st.callouts} callout(s)`);
+      if (st.typos) parts.push(`${st.typos} typo/acronym fix(es)`);
       notifyBridge('onSmartToolResult', parts.length > 0
         ? 'Auto-Formatted: ' + parts.join(', ')
         : 'Text is already clean — no extra structures detected');
     },
     magicCleanAndLatex() {
-      const st = window.GravityAutoFormat ? window.GravityAutoFormat.autoFormatElement(editor) : { headings:0, tables:0, codeBlocks:0, lists:0, callouts:0 };
+      const st = window.GravityAutoFormat ? window.GravityAutoFormat.autoFormatElement(editor) : { headings:0, tables:0, codeBlocks:0, lists:0, callouts:0, formulas:0, diagrams:0, typos:0, boxes:0 };
       const eq = window.GravityLatex ? window.GravityLatex.convertAllInElement(editor) : 0;
       scheduleSave();
-      const totalStruct = st.headings + st.tables + st.codeBlocks + st.lists + st.callouts;
-      notifyBridge('onSmartToolResult', `Magic Clean done: ${totalStruct} structure(s) formatted, ${eq} LaTeX equation(s) converted`);
+      const totalStruct = (st.headings||0) + (st.tables||0) + (st.codeBlocks||0) + (st.lists||0) + (st.callouts||0) + (st.diagrams||0) + (st.boxes||0) + (st.typos||0);
+      const totalEq = eq + (st.formulas||0);
+      notifyBridge('onSmartToolResult', `Magic Clean done: ${totalStruct} structure/fix(es), ${totalEq} LaTeX equation(s) converted`);
     },
     insertCodeDiagram(code, langHint, includeMermaid) {
       if (!window.GravityDiagram || !code.trim()) return;
