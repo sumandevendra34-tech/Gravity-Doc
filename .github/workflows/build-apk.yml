@@ -1,0 +1,366 @@
+name: Gravity Manual Build & Source PDF
+
+# 100% Manual Trigger Only — koi automatic run nahi hoga (GitHub Actions quota safe)
+on:
+  workflow_dispatch:
+    inputs:
+      build_apk:
+        description: 'Build Installable Debug APK?'
+        type: boolean
+        required: true
+        default: true
+      export_source_pdf:
+        description: 'Generate Complete App Source Code PDF?'
+        type: boolean
+        required: true
+        default: true
+      retention_days:
+        description: 'Artifact retention days (1-90, lower saves quota)'
+        type: string
+        required: false
+        default: '5'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: write
+
+env:
+  GRADLE_VERSION: '8.11.1'
+  DEFAULT_RETENTION_DAYS: '5'
+
+jobs:
+  gravity-manual-build:
+    name: Manual APK & Source PDF Pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout Gravity Repository
+        uses: actions/checkout@v4
+
+      # =====================================================================
+      # PART A: BUILD GRAVITY DEBUG APK (Only if 'build_apk' is checked)
+      # =====================================================================
+      - name: Set up JDK 17
+        if: ${{ inputs.build_apk }}
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle 8.11.1 (Cache Disabled to Save Quota)
+        if: ${{ inputs.build_apk }}
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+          cache-disabled: true
+
+      - name: Build Debug APK
+        if: ${{ inputs.build_apk }}
+        run: |
+          gradle assembleDebug --stacktrace --no-daemon
+          mkdir -p dist-apks
+          cp app/build/outputs/apk/debug/app-debug.apk dist-apks/Gravity-Debug.apk
+          ls -lh dist-apks/Gravity-Debug.apk
+
+      # =====================================================================
+      # PART B: GENERATE COMPLETE SOURCE CODE PDF (Only if 'export_source_pdf' is checked)
+      # =====================================================================
+      - name: Install ReportLab for Source Code PDF
+        if: ${{ inputs.export_source_pdf }}
+        run: |
+          python3 -m pip install --quiet reportlab
+          mkdir -p dist-pdf
+
+      - name: Generate Complete App Source Code PDF
+        if: ${{ inputs.export_source_pdf }}
+        env:
+          REPO_NAME: ${{ github.repository }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          python3 - << 'PYEOF'
+          import os
+          import datetime
+          from xml.sax.saxutils import escape
+          from reportlab.lib.pagesizes import A4
+          from reportlab.lib.units import mm
+          from reportlab.lib import colors
+          from reportlab.pdfbase import pdfmetrics
+          from reportlab.pdfbase.ttfonts import TTFont
+          from reportlab.platypus import (
+              SimpleDocTemplate,
+              Paragraph,
+              Spacer,
+              PageBreak,
+              Table,
+              TableStyle,
+          )
+          from reportlab.lib.styles import ParagraphStyle
+
+          OUTPUT_PDF = "dist-pdf/Gravity-Complete-Source-Code.pdf"
+          REPO_NAME = os.environ.get("REPO_NAME", "Gravity-Doc")
+          BRANCH_NAME = os.environ.get("BRANCH_NAME", "main")
+          COMMIT_SHA = os.environ.get("COMMIT_SHA", "local")[:10]
+
+          ALLOWED_EXTS = {
+              ".kt", ".java", ".xml", ".gradle", ".kts",
+              ".js", ".css", ".html", ".json",
+              ".properties", ".yml", ".yaml", ".pro", ".md",
+          }
+          SKIP_DIRS = {
+              ".git", ".gradle", ".idea", "build",
+              "dist-apks", "dist-pdf", "node_modules",
+              "__pycache__", "captures",
+          }
+
+          # Register Unicode monospace font if available on ubuntu-latest
+          MONO_FONT = "Courier"
+          MONO_BOLD = "Courier-Bold"
+          for path_reg, path_bold in [
+              (
+                  "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+                  "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf",
+              ),
+              (
+                  "/usr/share/fonts/truetype/liberation/LiberationMono-Regular.ttf",
+                  "/usr/share/fonts/truetype/liberation/LiberationMono-Bold.ttf",
+              ),
+          ]:
+              if os.path.exists(path_reg):
+                  pdfmetrics.registerFont(TTFont("AppMono", path_reg))
+                  MONO_FONT = "AppMono"
+                  if os.path.exists(path_bold):
+                      pdfmetrics.registerFont(TTFont("AppMonoBold", path_bold))
+                      MONO_BOLD = "AppMonoBold"
+                  else:
+                      MONO_BOLD = "AppMono"
+                  break
+
+          def file_priority(rel_path: str):
+              p = rel_path.replace("\\", "/")
+              if p.endswith((".gradle", ".gradle.kts", "gradle.properties", "settings.gradle", "settings.gradle.kts")):
+                  return (0, p)
+              if p.endswith("AndroidManifest.xml"):
+                  return (1, p)
+              if p.endswith((".kt", ".java")):
+                  return (2, p)
+              if "/assets/" in p or p.startswith("assets/"):
+                  return (3, p)
+              if "/res/" in p or p.startswith("res/"):
+                  return (4, p)
+              return (5, p)
+
+          # Collect all source files
+          collected_files = []
+          for root, dirs, files in os.walk("."):
+              dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
+              for fname in sorted(files):
+                  ext = os.path.splitext(fname)[1].lower()
+                  if ext not in ALLOWED_EXTS:
+                      continue
+                  full_path = os.path.join(root, fname)
+                  rel_path = os.path.relpath(full_path, ".").replace("\\", "/")
+                  try:
+                      with open(full_path, "r", encoding="utf-8", errors="replace") as f:
+                          lines = f.read().splitlines()
+                      collected_files.append((rel_path, lines))
+                  except Exception as exc:
+                      print(f"Skipping {rel_path}: {exc}")
+
+          collected_files.sort(key=lambda item: file_priority(item[0]))
+          total_files = len(collected_files)
+          total_lines = sum(len(lines) for _, lines in collected_files)
+          generated_at = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+          print(f"Collected {total_files} source files ({total_lines} total lines).")
+
+          # Styles (Gravity Forest Green theme)
+          BRAND_DARK = colors.HexColor("#135D33")
+          BRAND_TINT = colors.HexColor("#E8F5EE")
+          BORDER_GRAY = colors.HexColor("#CBD5E1")
+          ROW_ALT = colors.HexColor("#F8FAFC")
+
+          title_style = ParagraphStyle(
+              "DocTitle",
+              fontName="Helvetica-Bold",
+              fontSize=18,
+              leading=22,
+              textColor=BRAND_DARK,
+              spaceAfter=6,
+          )
+          meta_style = ParagraphStyle(
+              "DocMeta",
+              fontName="Helvetica",
+              fontSize=9.5,
+              leading=13.5,
+              textColor=colors.HexColor("#334155"),
+              spaceAfter=12,
+          )
+          section_style = ParagraphStyle(
+              "SectionHeading",
+              fontName="Helvetica-Bold",
+              fontSize=12,
+              leading=16,
+              textColor=BRAND_DARK,
+              spaceBefore=8,
+              spaceAfter=6,
+          )
+          file_header_style = ParagraphStyle(
+              "FileHeader",
+              fontName=MONO_BOLD,
+              fontSize=9,
+              leading=12,
+              textColor=colors.white,
+              backColor=BRAND_DARK,
+              borderPadding=(4, 6, 4, 6),
+              spaceBefore=8,
+              spaceAfter=4,
+          )
+          code_style = ParagraphStyle(
+              "CodeChunk",
+              fontName=MONO_FONT,
+              fontSize=6.8,
+              leading=8.6,
+              textColor=colors.HexColor("#0F172A"),
+              wordWrap="CJK",
+          )
+          toc_cell_style = ParagraphStyle(
+              "TocCell",
+              fontName=MONO_FONT,
+              fontSize=7.5,
+              leading=9.5,
+              textColor=colors.HexColor("#0F172A"),
+          )
+
+          doc = SimpleDocTemplate(
+              OUTPUT_PDF,
+              pagesize=A4,
+              leftMargin=12 * mm,
+              rightMargin=12 * mm,
+              topMargin=14 * mm,
+              bottomMargin=14 * mm,
+              title="Gravity — Complete Application Source Code",
+              author=REPO_NAME,
+          )
+
+          story = []
+
+          # Cover Summary & Table of Contents
+          story.append(Paragraph("Gravity — Complete Application Source Code", title_style))
+          meta_html = (
+              f"<b>Repository:</b> {escape(REPO_NAME)}<br/>"
+              f"<b>Branch:</b> {escape(BRANCH_NAME)} &nbsp;|&nbsp; "
+              f"<b>Commit:</b> {escape(COMMIT_SHA)}<br/>"
+              f"<b>Generated:</b> {generated_at}<br/>"
+              f"<b>Total Files:</b> {total_files} &nbsp;|&nbsp; "
+              f"<b>Total Lines:</b> {total_lines:,}"
+          )
+          story.append(Paragraph(meta_html, meta_style))
+          story.append(Paragraph("Table of Contents", section_style))
+
+          toc_rows = [["#", "File Path", "Lines"]]
+          for idx, (rel_path, lines) in enumerate(collected_files, 1):
+              toc_rows.append([str(idx), Paragraph(escape(rel_path), toc_cell_style), str(len(lines))])
+
+          toc_table = Table(toc_rows, colWidths=[12 * mm, 152 * mm, 22 * mm], repeatRows=1)
+          toc_table.setStyle(TableStyle([
+              ("BACKGROUND", (0, 0), (-1, 0), BRAND_DARK),
+              ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+              ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+              ("FONTSIZE", (0, 0), (-1, 0), 8.5),
+              ("ALIGN", (0, 0), (0, -1), "RIGHT"),
+              ("ALIGN", (2, 0), (2, -1), "RIGHT"),
+              ("FONTNAME", (0, 1), (0, -1), MONO_FONT),
+              ("FONTNAME", (2, 1), (2, -1), MONO_FONT),
+              ("FONTSIZE", (0, 1), (-1, -1), 7.5),
+              ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, ROW_ALT]),
+              ("GRID", (0, 0), (-1, -1), 0.35, BORDER_GRAY),
+              ("TOPPADDING", (0, 0), (-1, -1), 3),
+              ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+              ("LEFTPADDING", (0, 0), (-1, -1), 4),
+              ("RIGHTPADDING", (0, 0), (-1, -1), 4),
+          ]))
+          story.append(toc_table)
+          story.append(PageBreak())
+
+          # Render every source file in clean chunks
+          CHUNK_SIZE = 45
+          for idx, (rel_path, lines) in enumerate(collected_files, 1):
+              header_text = f"[{idx}/{total_files}] {escape(rel_path)} ({len(lines)} lines)"
+              story.append(Paragraph(header_text, file_header_style))
+
+              if not lines:
+                  story.append(Paragraph("<i>(empty file)</i>", code_style))
+              else:
+                  for start in range(0, len(lines), CHUNK_SIZE):
+                      chunk = lines[start : start + CHUNK_SIZE]
+                      formatted_lines = []
+                      for offset, raw_line in enumerate(chunk):
+                          line_no = start + offset + 1
+                          expanded = raw_line.expandtabs(4)
+                          safe_line = escape(expanded).replace(" ", "&nbsp;")
+                          formatted_lines.append(
+                              f"<font color='#64748B'>{line_no:4d}&nbsp;|&nbsp;</font>{safe_line}"
+                          )
+                      story.append(Paragraph("<br/>".join(formatted_lines), code_style))
+                      story.append(Spacer(1, 1.5))
+
+              story.append(Spacer(1, 6))
+
+          def draw_footer(canvas_obj, doc_obj):
+              canvas_obj.saveState()
+              canvas_obj.setStrokeColor(BORDER_GRAY)
+              canvas_obj.setLineWidth(0.4)
+              canvas_obj.line(12 * mm, 11 * mm, A4[0] - 12 * mm, 11 * mm)
+              canvas_obj.setFont("Helvetica", 7.5)
+              canvas_obj.setFillColor(colors.HexColor("#64748B"))
+              canvas_obj.drawString(12 * mm, 7.5 * mm, f"{REPO_NAME} — Complete Source Code")
+              canvas_obj.drawRightString(A4[0] - 12 * mm, 7.5 * mm, f"Page {doc_obj.page}")
+              canvas_obj.restoreState()
+
+          doc.build(story, onFirstPage=draw_footer, onLaterPages=draw_footer)
+          size_kb = os.path.getsize(OUTPUT_PDF) / 1024.0
+          print(f"PDF generated successfully: {OUTPUT_PDF} ({size_kb:.1f} KB)")
+          PYEOF
+          ls -lh dist-pdf/Gravity-Complete-Source-Code.pdf
+
+      # =====================================================================
+      # PART C: CLEAN OLD ARTIFACTS (QUOTA SAVER) & UPLOAD NEW ARTIFACTS
+      # =====================================================================
+      - name: Delete Previous Artifacts to Save Free Storage Quota
+        if: ${{ inputs.build_apk || inputs.export_source_pdf }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OLD_IDS=$(gh api repos/${{ github.repository }}/actions/artifacts --paginate -q '.artifacts[] | .id' || true)
+          if [ -n "$OLD_IDS" ]; then
+            for ID in $OLD_IDS; do
+              echo "Deleting old artifact ID: $ID"
+              gh api -X DELETE repos/${{ github.repository }}/actions/artifacts/$ID || true
+            done
+          else
+            echo "No old artifacts found."
+          fi
+
+      - name: Upload Gravity Debug APK
+        if: ${{ inputs.build_apk }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gravity-Debug-APK
+          path: dist-apks/Gravity-Debug.apk
+          retention-days: ${{ inputs.retention_days || env.DEFAULT_RETENTION_DAYS }}
+          compression-level: 9
+
+      - name: Upload Gravity Complete Source Code PDF
+        if: ${{ inputs.export_source_pdf }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: Gravity-Source-Code-PDF
+          path: dist-pdf/Gravity-Complete-Source-Code.pdf
+          retention-days: ${{ inputs.retention_days || env.DEFAULT_RETENTION_DAYS }}
+          compression-level: 9
