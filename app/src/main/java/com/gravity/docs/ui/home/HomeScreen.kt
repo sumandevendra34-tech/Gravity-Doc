@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
@@ -127,10 +126,6 @@ fun HomeScreen(
     var fabExpanded by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showTemplateSheet by remember { mutableStateOf(false) }
-    var showNewFromCodeDialog by remember { mutableStateOf(false) }
-    var codeDocTitle by remember { mutableStateOf("") }
-    var codeDocBody by remember { mutableStateOf("") }
-    var codeIsHtmlDesign by remember { mutableStateOf(false) }
     var selectedDocForMenu by remember { mutableStateOf<DocumentEntity?>(null) }
     var docToRename by remember { mutableStateOf<DocumentEntity?>(null) }
     var docToExport by remember { mutableStateOf<DocumentEntity?>(null) }
@@ -263,17 +258,6 @@ fun HomeScreen(
                                         containerColor = MaterialTheme.colorScheme.secondaryContainer
                                     )
                                 }
-                                ExtendedFloatingActionButton(
-                                    onClick = {
-                                        fabExpanded = false
-                                        codeDocTitle = ""
-                                        codeDocBody = ""
-                                        showNewFromCodeDialog = true
-                                    },
-                                    icon = { Icon(Icons.Default.Code, null) },
-                                    text = { Text("New from Code / MD") },
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                                )
                                 ExtendedFloatingActionButton(
                                     onClick = {
                                         fabExpanded = false
@@ -773,56 +757,6 @@ fun HomeScreen(
         )
     }
 
-
-    if (showNewFromCodeDialog) {
-        AlertDialog(
-            onDismissRequest = { showNewFromCodeDialog = false },
-            title = { Text("New Document from Code / Markdown") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = codeDocTitle,
-                        onValueChange = { codeDocTitle = it },
-                        label = { Text("Document title") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(
-                            selected = !codeIsHtmlDesign,
-                            onClick = { codeIsHtmlDesign = false },
-                            label = { Text("Obsidian MD / LaTeX") }
-                        )
-                        FilterChip(
-                            selected = codeIsHtmlDesign,
-                            onClick = { codeIsHtmlDesign = true },
-                            label = { Text("HTML + CSS / SVG") }
-                        )
-                    }
-                    OutlinedTextField(
-                        value = codeDocBody,
-                        onValueChange = { codeDocBody = it },
-                        label = { Text(if (codeIsHtmlDesign) "Paste HTML+CSS / SVG code" else "Paste Markdown / Notes / LaTeX") },
-                        minLines = 5,
-                        maxLines = 9,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = codeDocBody.isNotBlank(),
-                    onClick = {
-                        showNewFromCodeDialog = false
-                        viewModel.createFromCodeOrMarkdown(codeDocTitle, codeDocBody, codeIsHtmlDesign, onOpenDocument)
-                    }
-                ) { Text("Create Doc") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showNewFromCodeDialog = false }) { Text("Cancel") }
-            }
-        )
-    }
 
     // Templates Gallery Bottom Sheet
     if (showTemplateSheet) {
