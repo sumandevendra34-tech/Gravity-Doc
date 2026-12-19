@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.TextFormat
 import androidx.compose.material.icons.filled.ViewColumn
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -211,6 +212,38 @@ fun EditorTopActionBar(
             }
         }
     )
+}
+
+/**
+ * Google Docs contextual Table quick-action strip shown automatically when cursor is inside a table.
+ */
+@Composable
+fun TableContextualBar(
+    controller: EditorController,
+    onOpenFormatTable: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.72f),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            AssistChip(onClick = { controller.insertRowRelative(-1) }, label = { Text("+Row ↑") })
+            AssistChip(onClick = { controller.insertRowRelative(1) }, label = { Text("+Row ↓") })
+            AssistChip(onClick = { controller.insertColRelative(-1) }, label = { Text("+Col ←") })
+            AssistChip(onClick = { controller.insertColRelative(1) }, label = { Text("+Col →") })
+            AssistChip(onClick = { controller.mergeCellRight() }, label = { Text("Merge") })
+            AssistChip(onClick = { controller.distributeColumns() }, label = { Text("Distribute") })
+            AssistChip(onClick = { controller.deleteTableRow() }, label = { Text("-Row") })
+            AssistChip(onClick = { controller.deleteTableCol() }, label = { Text("-Col") })
+            AssistChip(onClick = onOpenFormatTable, label = { Text("Style") })
+        }
+    }
 }
 
 /**
