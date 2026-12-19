@@ -655,6 +655,10 @@ fun TabletSegmentedFormattingBar(
     fontSizePt: Int,
     isSuggesting: Boolean,
     controller: EditorController,
+    canUndo: Boolean = true,
+    canRedo: Boolean = true,
+    onUndo: () -> Unit = { controller.undo() },
+    onRedo: () -> Unit = { controller.redo() },
     onChangeFontSize: (Int) -> Unit,
     onOpenFormatSheet: () -> Unit,
     onOpenInsertLink: () -> Unit,
@@ -674,6 +678,9 @@ fun TabletSegmentedFormattingBar(
         "h1" -> "Heading 1"
         "h2" -> "Heading 2"
         "h3" -> "Heading 3"
+        "h4" -> "Heading 4"
+        "h5" -> "Heading 5"
+        "h6" -> "Heading 6"
         "title" -> "Title"
         "subtitle" -> "Subtitle"
         else -> "Normal text"
@@ -688,8 +695,24 @@ fun TabletSegmentedFormattingBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         PillGroup {
-            QuickToggleIcon(Icons.AutoMirrored.Filled.Undo, "Undo", false) { controller.undo() }
-            QuickToggleIcon(Icons.AutoMirrored.Filled.Redo, "Redo", false) { controller.redo() }
+            IconButton(onClick = onUndo, enabled = canUndo, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Undo,
+                    contentDescription = "Undo",
+                    modifier = Modifier.size(18.dp),
+                    tint = if (canUndo) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                )
+            }
+            IconButton(onClick = onRedo, enabled = canRedo, modifier = Modifier.size(34.dp)) {
+                Icon(
+                    Icons.AutoMirrored.Filled.Redo,
+                    contentDescription = "Redo",
+                    modifier = Modifier.size(18.dp),
+                    tint = if (canRedo) MaterialTheme.colorScheme.onSurface
+                    else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                )
+            }
         }
 
         Box {
@@ -793,7 +816,13 @@ fun TabletSegmentedFormattingBar(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.clickable { showAlignMenu = true }.padding(horizontal = 6.dp)
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.FormatAlignLeft, contentDescription = "Align", modifier = Modifier.size(18.dp))
+                    val alignIcon = when (state.alignment.lowercase()) {
+                        "center" -> Icons.Default.FormatAlignCenter
+                        "right" -> Icons.AutoMirrored.Filled.FormatAlignRight
+                        "justify" -> Icons.Default.FormatAlignJustify
+                        else -> Icons.AutoMirrored.Filled.FormatAlignLeft
+                    }
+                    Icon(alignIcon, contentDescription = "Align", modifier = Modifier.size(18.dp))
                     Icon(Icons.Default.ArrowDropDown, contentDescription = null, modifier = Modifier.size(16.dp))
                 }
             }
