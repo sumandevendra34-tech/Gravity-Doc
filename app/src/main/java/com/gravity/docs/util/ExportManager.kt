@@ -62,7 +62,7 @@ object ExportManager {
         val html = if (displayName.endsWith(".html", true) || displayName.endsWith(".htm", true)) {
             val bodyMatch = Regex("<body[^>]*>(.*?)</body>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
                 .find(rawText)
-            bodyMatch?.groupValues?.getOrNull(1) ?: rawText
+            sanitizeImportedHtml(bodyMatch?.groupValues?.getOrNull(1) ?: rawText)
         } else {
             rawText.lines().joinToString("") { line ->
                 val escaped = line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -70,6 +70,36 @@ object ExportManager {
             }
         }
         cleanTitle to html.ifBlank { "<p><br></p>" }
+    }
+
+
+    fun sanitizeImportedHtml(rawHtml: String): String {
+        var clean = rawHtml
+        // Strip dangerous executable/embedded tags with their bodies
+        val blockTags = listOf("script", "iframe", "object", "embed", "applet", "form", "style", "svg", "math")
+        for (tag in blockTags) {
+            clean = clean.replace(
+                Regex("<$tag\\b[^>]*>[\\s\\S]*?</$tag>", RegexOption.IGNORE_CASE),
+                ""
+            )
+            clean = clean.replace(Regex("<$tag\\b[^>]*/?>", RegexOption.IGNORE_CASE), "")
+        }
+        // Strip standalone head/meta/link/base/input/button tags
+        clean = clean.replace(
+            Regex("</?(?:meta|link|base|input|button|textarea|select|frame|frameset)\\b[^>]*>", RegexOption.IGNORE_CASE),
+            ""
+        )
+        // Strip inline event handlers (onclick, onerror, onload, etc.)
+        clean = clean.replace(
+            Regex("""\son[a-z]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)""", RegexOption.IGNORE_CASE),
+            ""
+        )
+        // Neutralize javascript:, vbscript:, and non-image data: URIs in href/src
+        clean = clean.replace(
+            Regex("""(href|src)\s*=\s*(["'])\s*(?:javascript|vbscript|data:(?!image/(?:png|jpeg|jpg|webp|gif);base64,))[^"']*\2""", RegexOption.IGNORE_CASE),
+            "$1=\"#\""
+        )
+        return clean.trim()
     }
 
     private fun queryFileName(context: Context, uri: Uri): String? {
