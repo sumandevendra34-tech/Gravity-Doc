@@ -823,3 +823,122 @@ fun FocusedCommentCard(
         }
     }
 }
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PageNumberCardsBottomSheet(
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp)) {
+            Text(
+                text = "Page number",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 14.dp)
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                PageNumberVisualCard(
+                    label = "Top, all pages",
+                    isTop = true,
+                    skipFirst = false,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect("top_all"); onDismiss() }
+                )
+                PageNumberVisualCard(
+                    label = "Top, skip first",
+                    isTop = true,
+                    skipFirst = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect("top_skip_first"); onDismiss() }
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                PageNumberVisualCard(
+                    label = "Bottom, all pages",
+                    isTop = false,
+                    skipFirst = false,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect("bottom_all"); onDismiss() }
+                )
+                PageNumberVisualCard(
+                    label = "Bottom, skip first",
+                    isTop = false,
+                    skipFirst = true,
+                    modifier = Modifier.weight(1f),
+                    onClick = { onSelect("bottom_skip_first"); onDismiss() }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PageNumberVisualCard(
+    label: String,
+    isTop: Boolean,
+    skipFirst: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        tonalElevation = 3.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.clickable(onClick = onClick)
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(12.dp)
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                MiniPageThumb(numText = if (skipFirst) "" else "1", isTop = isTop)
+                MiniPageThumb(numText = if (skipFirst) "1" else "2", isTop = isTop)
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MiniPageThumb(numText: String, isTop: Boolean) {
+    Surface(
+        shape = RoundedCornerShape(4.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.size(width = 46.dp, height = 60.dp)
+    ) {
+        Box(modifier = Modifier.fillMaxSize().padding(4.dp)) {
+            if (numText.isNotEmpty()) {
+                Text(
+                    text = numText,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(if (isTop) Alignment.TopEnd else Alignment.BottomEnd)
+                )
+            }
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.align(Alignment.Center).fillMaxWidth()
+            ) {
+                repeat(3) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(if (it == 2) 0.65f else 1f)
+                            .height(3.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp))
+                    )
+                }
+            }
+        }
+    }
+}
