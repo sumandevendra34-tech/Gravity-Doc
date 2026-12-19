@@ -232,16 +232,16 @@ class DocumentRepository(
         }
     }
 
-    suspend fun addComment(docId: String, tabId: String, quotedText: String, content: String, isActionItem: Boolean = false) {
-        dao.insertComment(
-            CommentEntity(
-                documentId = docId,
-                tabId = tabId,
-                quotedText = quotedText,
-                content = content,
-                isActionItem = isActionItem
-            )
+    suspend fun addComment(docId: String, tabId: String, quotedText: String, content: String, isActionItem: Boolean = false): String {
+        val entity = CommentEntity(
+            documentId = docId,
+            tabId = tabId,
+            quotedText = quotedText,
+            content = content,
+            isActionItem = isActionItem
         )
+        dao.insertComment(entity)
+        return entity.id
     }
 
     suspend fun updateComment(comment: CommentEntity) = dao.updateComment(comment)
