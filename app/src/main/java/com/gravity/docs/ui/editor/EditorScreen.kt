@@ -1,8 +1,16 @@
 package com.gravity.docs.ui.editor
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewAssetLoader
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -40,7 +48,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Menu
@@ -79,6 +91,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.gravity.docs.util.ExportFormat
@@ -110,6 +123,8 @@ fun EditorScreen(
     val markupState by viewModel.markupState.collectAsState()
     val historyState by viewModel.historyState.collectAsState()
     val focusedCommentId by viewModel.focusedCommentId.collectAsState()
+    val tappedLink by viewModel.tappedLink.collectAsState()
+    var editingLink by remember { mutableStateOf<TappedLinkState?>(null) }
     val stats by viewModel.stats.collectAsState()
     val outline by viewModel.outline.collectAsState()
     val findState by viewModel.findState.collectAsState()
@@ -577,10 +592,20 @@ fun EditorScreen(
                                     scaleY = pageScale
                                 },
                             factory = { ctx ->
+                                val assetLoader = WebViewAssetLoader.Builder()
+                                    .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(ctx))
+                                    .addPathHandler(
+                                        "/images/",
+                                        WebViewAssetLoader.InternalStoragePathHandler(ctx, viewModel.getImagesDir())
+                                    )
+                                    .build()
+
                                 WebView(ctx).apply {
                                     setBackgroundColor(if (isDarkCanvas) 0xFF131314.toInt() else 0xFFEEF1F5.toInt())
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
+                                    settings.allowFileAccess = false
+                                    settings.allowContentAccess = false
                                     settings.builtInZoomControls = true
                                     settings.displayZoomControls = false
                                     val bridge = EditorJsBridge(
@@ -594,10 +619,37 @@ fun EditorScreen(
                                         onHistoryStateChangedCallback = viewModel::updateHistoryState,
                                         onRequestEditModeCallback = viewModel::enterEditMode,
                                         onCommentClickedCallback = { cid -> viewModel.focusComment(cid) },
+                                        onLinkTappedCallback = { link -> viewModel.setTappedLink(link) },
                                         onEditorMessageCallback = viewModel::postMessage
                                     )
                                     addJavascriptInterface(bridge, "GravityBridge")
                                     webViewClient = object : WebViewClient() {
+                                        override fun shouldInterceptRequest(
+                                            view: WebView,
+                                            request: WebResourceRequest
+                                        ): WebResourceResponse? {
+                                            return assetLoader.shouldInterceptRequest(request.url)
+                                        }
+
+                                        override fun shouldOverrideUrlLoading(
+                                            view: WebView,
+                                            request: WebResourceRequest
+                                        ): Boolean {
+                                            val uri = request.url
+                                            if (uri.host == "appassets.androidplatform.net") {
+                                                return false
+                                            }
+                                            val urlStr = uri.toString()
+                                            if (urlStr.startsWith("http://", true) ||
+                                                urlStr.startsWith("https://", true) ||
+                                                urlStr.startsWith("mailto:", true) ||
+                                                urlStr.startsWith("tel:", true)
+                                            ) {
+                                                viewModel.setTappedLink(TappedLinkState(text = urlStr, url = urlStr))
+                                            }
+                                            return true
+                                        }
+
                                         override fun onPageFinished(view: WebView?, url: String?) {
                                             viewModel.controller.webView = view
                                             viewModel.onWebViewReady()
@@ -605,7 +657,7 @@ fun EditorScreen(
                                             isWebViewLoaded = true
                                         }
                                     }
-                                    loadUrl("file:///android_asset/editor/index.html")
+                                    loadUrl("https://appassets.androidplatform.net/assets/editor/index.html")
                                 }
                             },
                             update = { wv ->
@@ -634,6 +686,39 @@ fun EditorScreen(
                                 onDelete = { viewModel.deleteComment(focusedComment) },
                                 onOpenAllComments = { viewModel.focusComment(null); showCommentsSheet = true },
                                 onDismiss = { viewModel.focusComment(null) },
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+                        }
+                        val activeLink = tappedLink
+                        if (activeLink != null && focusedComment == null) {
+                            TappedLinkCard(
+                                link = activeLink,
+                                canEdit = isEditMode,
+                                onOpen = {
+                                    viewModel.setTappedLink(null)
+                                    runCatching {
+                                        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(activeLink.url))
+                                        context.startActivity(intent)
+                                    }.onFailure {
+                                        viewModel.postMessage("Could not open link")
+                                    }
+                                },
+                                onEdit = {
+                                    viewModel.setTappedLink(null)
+                                    editingLink = activeLink
+                                },
+                                onCopy = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    cm?.setPrimaryClip(ClipData.newPlainText("Link", activeLink.url))
+                                    viewModel.setTappedLink(null)
+                                    viewModel.postMessage("Link copied")
+                                },
+                                onRemove = {
+                                    viewModel.controller.removeActiveLink()
+                                    viewModel.setTappedLink(null)
+                                    viewModel.postMessage("Link removed")
+                                },
+                                onDismiss = { viewModel.setTappedLink(null) },
                                 modifier = Modifier.align(Alignment.BottomCenter)
                             )
                         }
@@ -1020,5 +1105,122 @@ fun EditorScreen(
             onSelect = { mode -> viewModel.controller.insertPageNumber(mode) },
             onDismiss = { showPageNumDialog = false }
         )
+    }
+
+    val linkToEdit = editingLink
+    if (linkToEdit != null) {
+        var editText by remember(linkToEdit) { mutableStateOf(linkToEdit.text) }
+        var editUrl by remember(linkToEdit) { mutableStateOf(linkToEdit.url) }
+        AlertDialog(
+            onDismissRequest = { editingLink = null },
+            title = { Text("Edit link") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = editText,
+                        onValueChange = { editText = it },
+                        label = { Text("Text") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = editUrl,
+                        onValueChange = { editUrl = it },
+                        label = { Text("Link URL") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.controller.updateActiveLink(editText.trim(), editUrl.trim())
+                        editingLink = null
+                    },
+                    enabled = editUrl.isNotBlank()
+                ) { Text("Apply") }
+            },
+            dismissButton = {
+                TextButton(onClick = { editingLink = null }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+
+@Composable
+private fun TappedLinkCard(
+    link: TappedLinkState,
+    canEdit: Boolean,
+    onOpen: () -> Unit,
+    onEdit: () -> Unit,
+    onCopy: () -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shadowElevation = 6.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp)
+    ) {
+        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Link,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    text = link.url,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onOpen() }
+                )
+                IconButton(onClick = onDismiss) {
+                    Icon(Icons.Default.Close, contentDescription = "Dismiss")
+                }
+            }
+            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+            Row(
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                TextButton(onClick = onOpen) {
+                    Icon(Icons.Default.OpenInNew, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Open")
+                }
+                TextButton(onClick = onCopy) {
+                    Icon(Icons.Default.ContentCopy, contentDescription = null)
+                    Spacer(Modifier.width(4.dp))
+                    Text("Copy")
+                }
+                if (canEdit) {
+                    TextButton(onClick = onEdit) {
+                        Icon(Icons.Default.Edit, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Edit")
+                    }
+                    TextButton(onClick = onRemove) {
+                        Icon(Icons.Default.LinkOff, contentDescription = null)
+                        Spacer(Modifier.width(4.dp))
+                        Text("Remove")
+                    }
+                }
+            }
+        }
     }
 }
