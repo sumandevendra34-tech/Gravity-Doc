@@ -39,7 +39,7 @@ object ExportManager {
             ExportFormat.HTML -> outFile.writeText(combinedHtml, Charsets.UTF_8)
             ExportFormat.TXT -> outFile.writeText(htmlToPlainText(combinedHtml), Charsets.UTF_8)
             ExportFormat.MD -> outFile.writeText(htmlToMarkdown(doc.title, tabs), Charsets.UTF_8)
-            ExportFormat.DOCX -> writeMinimalDocx(outFile, doc.title, htmlToPlainText(combinedHtml))
+            ExportFormat.DOCX -> writeRichDocx(outFile, doc, tabs)
         }
         outFile
     }
@@ -105,7 +105,7 @@ object ExportManager {
     }
 
     private fun htmlToPlainText(html: String): String {
-        return html
+        return stripEditorUiChrome(html)
             .replace(Regex("<style[^>]*>.*?</style>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "")
             .replace(Regex("<head[^>]*>.*?</head>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "")
             .replace(Regex("<(br|/p|/div|/h[1-6]|/li|/tr)[^>]*>", RegexOption.IGNORE_CASE), "\n")
@@ -115,6 +115,7 @@ object ExportManager {
             .replace("&lt;", "<")
             .replace("&gt;", ">")
             .replace("&quot;", "\"")
+            .replace("&#39;", "'")
             .replace(Regex("\n{3,}"), "\n\n")
             .trim()
     }
@@ -124,21 +125,44 @@ object ExportManager {
         tabs.forEach { tab ->
             if (tabs.size > 1) sb.append("## ${tab.title}\n\n")
             val md = stripEditorUiChrome(tab.contentHtml)
-                .replace(Regex("<h1[^>]*>(.*?)</h1>", RegexOption.IGNORE_CASE), "\n# $1\n")
-                .replace(Regex("<h2[^>]*>(.*?)</h2>", RegexOption.IGNORE_CASE), "\n## $1\n")
-                .replace(Regex("<h3[^>]*>(.*?)</h3>", RegexOption.IGNORE_CASE), "\n### $1\n")
-                .replace(Regex("<(strong|b)[^>]*>(.*?)</(strong|b)>", RegexOption.IGNORE_CASE), "**$2**")
-                .replace(Regex("<(em|i)[^>]*>(.*?)</(em|i)>", RegexOption.IGNORE_CASE), "*$2*")
-                .replace(Regex("<li[^>]*>(.*?)</li>", RegexOption.IGNORE_CASE), "- $1\n")
+                .replace(Regex("<h1[^>]*>(.*?)</h1>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "\n# $1\n")
+                .replace(Regex("<h2[^>]*>(.*?)</h2>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "\n## $1\n")
+                .replace(Regex("<h3[^>]*>(.*?)</h3>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "\n### $1\n")
+                .replace(Regex("<(strong|b)[^>]*>(.*?)</(strong|b)>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "**$2**")
+                .replace(Regex("<(em|i)[^>]*>(.*?)</(em|i)>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "*$2*")
+                .replace(Regex("<li[^>]*>(.*?)</li>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)), "- $1\n")
                 .replace(Regex("<hr[^>]*>", RegexOption.IGNORE_CASE), "\n---\n")
             sb.append(htmlToPlainText(md)).append("\n\n")
         }
         return sb.toString().trim()
     }
 
-    private fun writeMinimalDocx(outFile: File, title: String, plainText: String) {
-        val paragraphsXml = plainText.lines().joinToString("\n") { line ->
-            """<w:p><w:r><w:t xml:space="preserve">${escapeXml(line)}</w:t></w:r></w:p>"""
+    /**
+     * Rich OOXML (.docx) exporter preserving Headings (H1-H6), Bold, Italic, Underline,
+     * Strikethrough, Bullet & Numbered Lists, Tables, Horizontal Rules, Page Breaks, and Multi-Tab sections.
+     */
+    private fun writeRichDocx(outFile: File, doc: DocumentEntity, tabs: List<DocumentTabEntity>) {
+        val bodyXml = StringBuilder()
+
+        // Document title if first tab doesn't already start with an H1
+        val firstHtml = tabs.firstOrNull()?.contentHtml.orEmpty()
+        if (!firstHtml.trimStart().startsWith("<h1", ignoreCase = true)) {
+            bodyXml.append(
+                """<w:p><w:pPr><w:spacing w:after="160"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="36"/></w:rPr><w:t xml:space="preserve">${escapeXml(doc.title)}</w:t></w:r></w:p>"""
+            ).append("\n")
+        }
+
+        tabs.forEachIndexed { tabIdx, tab ->
+            if (tabIdx > 0) {
+                bodyXml.append("""<w:p><w:r><w:br w:type="page"/></w:r></w:p>""").append("\n")
+            }
+            if (tabs.size > 1) {
+                bodyXml.append(
+                    """<w:p><w:pPr><w:spacing w:before="120" w:after="140"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="32"/><w:color w:val="1A73E8"/></w:rPr><w:t xml:space="preserve">${escapeXml(tab.title)}</w:t></w:r></w:p>"""
+                ).append("\n")
+            }
+            val cleaned = stripEditorUiChrome(tab.contentHtml)
+            bodyXml.append(convertHtmlToOoxmlBlocks(cleaned))
         }
 
         val contentTypes = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -153,12 +177,18 @@ object ExportManager {
   <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
 </Relationships>"""
 
+        val pageWidthTwips = if (doc.pageOrientation == "LANDSCAPE") 15840 else 12240
+        val pageHeightTwips = if (doc.pageOrientation == "LANDSCAPE") 12240 else 15840
+        val orientAttr = if (doc.pageOrientation == "LANDSCAPE") """ w:orient="landscape"""" else ""
+
         val documentXml = """<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body>
-    <w:p><w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr><w:t>${escapeXml(title)}</w:t></w:r></w:p>
-    $paragraphsXml
-    <w:sectPr/>
+    $bodyXml
+    <w:sectPr>
+      <w:pgSz w:w="$pageWidthTwips" w:h="$pageHeightTwips"$orientAttr/>
+      <w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/>
+    </w:sectPr>
   </w:body>
 </w:document>"""
 
@@ -177,11 +207,180 @@ object ExportManager {
         }
     }
 
-    private fun stripEditorUiChrome(html: String): String {
-        return html.replace(
-            Regex("<span[^>]*class=\"gravity-code-diag-btn\"[^>]*>.*?</span>", RegexOption.IGNORE_CASE),
-            ""
+    private fun convertHtmlToOoxmlBlocks(html: String): String {
+        val sb = StringBuilder()
+        val blockRegex = Regex(
+            """(<table[\s\S]*?</table>)|(<h([1-6])[^>]*>[\s\S]*?</h\3>)|(<ul[^>]*>[\s\S]*?</ul>)|(<ol[^>]*>[\s\S]*?</ol>)|(<hr\s*/?>)|(<div[^>]*class="[^"]*gravity-page-break[^"]*"[^>]*>[\s\S]*?</div>)|(<p[^>]*>[\s\S]*?</p>)|(<div[^>]*>[\s\S]*?</div>)""",
+            RegexOption.IGNORE_CASE
         )
+
+        var lastIdx = 0
+        for (match in blockRegex.findAll(html)) {
+            if (match.range.first > lastIdx) {
+                val loose = decodeHtmlEntities(html.substring(lastIdx, match.range.first).replace(Regex("<[^>]*>"), "")).trim()
+                if (loose.isNotEmpty()) {
+                    sb.append(buildParagraphXml(loose, bold = false, sizeHalfPt = 22))
+                }
+            }
+            val chunk = match.value
+            when {
+                match.groups[1] != null -> sb.append(convertTableToOoxml(chunk))
+                match.groups[2] != null -> {
+                    val level = match.groups[3]?.value?.toIntOrNull() ?: 1
+                    val size = when (level) {
+                        1 -> 40; 2 -> 32; 3 -> 28; 4 -> 24; else -> 22
+                    }
+                    val inner = chunk.replace(Regex("^<h[1-6][^>]*>|</h[1-6]>$", RegexOption.IGNORE_CASE), "")
+                    sb.append(buildRichParagraphXml(inner, defaultBold = true, sizeHalfPt = size, spaceBefore = 200, spaceAfter = 100))
+                }
+                match.groups[4] != null -> sb.append(convertListToOoxml(chunk, ordered = false))
+                match.groups[5] != null -> sb.append(convertListToOoxml(chunk, ordered = true))
+                match.groups[6] != null -> {
+                    sb.append("""<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="4" w:color="9AA0A6"/></w:pBdr></w:pPr></w:p>""").append("\n")
+                }
+                match.groups[7] != null -> {
+                    sb.append("""<w:p><w:r><w:br w:type="page"/></w:r></w:p>""").append("\n")
+                }
+                else -> {
+                    val inner = chunk.replace(Regex("^<(p|div)[^>]*>|</(p|div)>$", RegexOption.IGNORE_CASE), "")
+                    sb.append(buildRichParagraphXml(inner, defaultBold = false, sizeHalfPt = 22, spaceAfter = 120))
+                }
+            }
+            lastIdx = match.range.last + 1
+        }
+
+        if (lastIdx < html.length) {
+            val tail = decodeHtmlEntities(html.substring(lastIdx).replace(Regex("<[^>]*>"), "")).trim()
+            if (tail.isNotEmpty()) {
+                sb.append(buildParagraphXml(tail, bold = false, sizeHalfPt = 22))
+            }
+        }
+        return sb.toString()
+    }
+
+    private fun convertListToOoxml(listHtml: String, ordered: Boolean): String {
+        val sb = StringBuilder()
+        val liRegex = Regex("<li[^>]*>([\\s\\S]*?)</li>", RegexOption.IGNORE_CASE)
+        var idx = 1
+        for (m in liRegex.findAll(listHtml)) {
+            val inner = m.groupValues[1]
+            val prefix = when {
+                inner.contains("type=\"checkbox\"", ignoreCase = true) ->
+                    if (inner.contains("checked", ignoreCase = true)) "☑ " else "☐ "
+                ordered -> "${idx++}. "
+                else -> "• "
+            }
+            sb.append(buildRichParagraphXml(prefix + inner, defaultBold = false, sizeHalfPt = 22, leftIndent = 540, spaceAfter = 80))
+        }
+        return sb.toString()
+    }
+
+    private fun convertTableToOoxml(tableHtml: String): String {
+        val sb = StringBuilder()
+        sb.append(
+            """<w:tbl><w:tblPr><w:tblW w:w="9360" w:type="dxa"/><w:tblBorders>""" +
+                """<w:top w:val="single" w:sz="4" w:color="9AA0A6"/><w:left w:val="single" w:sz="4" w:color="9AA0A6"/>""" +
+                """<w:bottom w:val="single" w:sz="4" w:color="9AA0A6"/><w:right w:val="single" w:sz="4" w:color="9AA0A6"/>""" +
+                """<w:insideH w:val="single" w:sz="4" w:color="9AA0A6"/><w:insideV w:val="single" w:sz="4" w:color="9AA0A6"/>""" +
+                """</w:tblBorders></w:tblPr>"""
+        )
+        val rowRegex = Regex("<tr[^>]*>([\\s\\S]*?)</tr>", RegexOption.IGNORE_CASE)
+        val cellRegex = Regex("<(td|th)[^>]*>([\\s\\S]*?)</\\1>", RegexOption.IGNORE_CASE)
+        for (rm in rowRegex.findAll(tableHtml)) {
+            sb.append("<w:tr>")
+            for (cm in cellRegex.findAll(rm.groupValues[1])) {
+                val isHeader = cm.groupValues[1].equals("th", ignoreCase = true)
+                val shd = if (isHeader) """<w:shd w:val="clear" w:fill="EEF3FD"/>""" else ""
+                sb.append("<w:tc><w:tcPr>$shd</w:tcPr>")
+                sb.append(buildRichParagraphXml(cm.groupValues[2], defaultBold = isHeader, sizeHalfPt = 20, spaceAfter = 40))
+                sb.append("</w:tc>")
+            }
+            sb.append("</w:tr>")
+        }
+        sb.append("</w:tbl>\n")
+        return sb.toString()
+    }
+
+    private fun buildRichParagraphXml(
+        innerHtml: String,
+        defaultBold: Boolean = false,
+        sizeHalfPt: Int = 22,
+        leftIndent: Int = 0,
+        spaceBefore: Int = 0,
+        spaceAfter: Int = 100
+    ): String {
+        val pPr = buildString {
+            append("<w:pPr>")
+            append("""<w:spacing w:before="$spaceBefore" w:after="$spaceAfter"/>""")
+            if (leftIndent > 0) append("""<w:ind w:left="$leftIndent"/>""")
+            append("</w:pPr>")
+        }
+
+        val runs = StringBuilder()
+        val tokenRegex = Regex("(<[^>]+>)|([^<]+)")
+        var boldDepth = if (defaultBold) 1 else 0
+        var italicDepth = 0
+        var underlineDepth = 0
+        var strikeDepth = 0
+
+        for (t in tokenRegex.findAll(innerHtml)) {
+            val tag = t.groups[1]?.value
+            val text = t.groups[2]?.value
+            if (tag != null) {
+                val lower = tag.lowercase()
+                when {
+                    lower.startsWith("<b ") || lower == "<b>" || lower.startsWith("<strong") -> boldDepth++
+                    lower == "</b>" || lower == "</strong>" -> boldDepth = (boldDepth - 1).coerceAtLeast(if (defaultBold) 1 else 0)
+                    lower.startsWith("<i ") || lower == "<i>" || lower.startsWith("<em") -> italicDepth++
+                    lower == "</i>" || lower == "</em>" -> italicDepth = (italicDepth - 1).coerceAtLeast(0)
+                    lower.startsWith("<u ") || lower == "<u>" -> underlineDepth++
+                    lower == "</u>" -> underlineDepth = (underlineDepth - 1).coerceAtLeast(0)
+                    lower.startsWith("<s ") || lower == "<s>" || lower.startsWith("<strike") || lower.startsWith("<del") -> strikeDepth++
+                    lower == "</s>" || lower == "</strike>" || lower == "</del>" -> strikeDepth = (strikeDepth - 1).coerceAtLeast(0)
+                    lower.startsWith("<br") -> runs.append("<w:r><w:br/></w:r>")
+                }
+            } else if (text != null) {
+                val decoded = decodeHtmlEntities(text)
+                if (decoded.isNotEmpty()) {
+                    val rPr = buildString {
+                        append("<w:rPr>")
+                        append("""<w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>""")
+                        append("""<w:sz w:val="$sizeHalfPt"/>""")
+                        if (boldDepth > 0) append("<w:b/>")
+                        if (italicDepth > 0) append("<w:i/>")
+                        if (underlineDepth > 0) append("""<w:u w:val="single"/>""")
+                        if (strikeDepth > 0) append("<w:strike/>")
+                        append("</w:rPr>")
+                    }
+                    runs.append("""<w:r>$rPr<w:t xml:space="preserve">${escapeXml(decoded)}</w:t></w:r>""")
+                }
+            }
+        }
+        return "<w:p>$pPr$runs</w:p>\n"
+    }
+
+    private fun buildParagraphXml(text: String, bold: Boolean, sizeHalfPt: Int): String {
+        val bTag = if (bold) "<w:b/>" else ""
+        return """<w:p><w:r><w:rPr>$bTag<w:sz w:val="$sizeHalfPt"/></w:rPr><w:t xml:space="preserve">${escapeXml(text)}</w:t></w:r></w:p>""" + "\n"
+    }
+
+    private fun decodeHtmlEntities(s: String): String {
+        return s
+            .replace("&nbsp;", " ")
+            .replace("&amp;", "&")
+            .replace("&lt;", "<")
+            .replace("&gt;", ">")
+            .replace("&quot;", "\"")
+            .replace("&#39;", "'")
+            .replace("&bull;", "•")
+            .replace("&mdash;", "—")
+            .replace("&ndash;", "–")
+    }
+
+    private fun stripEditorUiChrome(html: String): String {
+        return html
+            .replace(Regex("<div[^>]*class=\"gravity-(?:markups|header|footer)-data\"[^>]*>[\\s\\S]*?</div>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("<span[^>]*class=\"gravity-suggest-del\"[^>]*>[\\s\\S]*?</span>", RegexOption.IGNORE_CASE), "")
     }
 
     private fun escapeXml(input: String): String {
