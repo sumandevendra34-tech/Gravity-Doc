@@ -1,8 +1,12 @@
 package com.gravity.docs.ui.editor
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.print.PrintAttributes
 import android.print.PrintManager
+import android.util.Base64
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -13,15 +17,18 @@ import com.gravity.docs.data.local.entity.VersionSnapshotEntity
 import com.gravity.docs.data.repository.DocumentRepository
 import com.gravity.docs.util.ExportFormat
 import com.gravity.docs.util.ExportManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
-import org.json.JSONArray
 import java.util.Locale
 
 class EditorViewModel(
@@ -43,12 +50,6 @@ class EditorViewModel(
     val snapshots: StateFlow<List<VersionSnapshotEntity>> = repository.observeSnapshots(documentId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val allDocuments: StateFlow<List<DocumentEntity>> = repository.observeRecent()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val backlinks: StateFlow<List<DocumentEntity>> = repository.observeBacklinks(documentId)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
     private val _activeTabId = MutableStateFlow<String?>(null)
     val activeTabId: StateFlow<String?> = _activeTabId.asStateFlow()
 
@@ -64,6 +65,9 @@ class EditorViewModel(
     private val _selectionState = MutableStateFlow(EditorSelectionState())
     val selectionState: StateFlow<EditorSelectionState> = _selectionState.asStateFlow()
 
+    private val _markupState = MutableStateFlow(MarkupState())
+    val markupState: StateFlow<MarkupState> = _markupState.asStateFlow()
+
     private val _stats = MutableStateFlow(DocumentStats())
     val stats: StateFlow<DocumentStats> = _stats.asStateFlow()
 
@@ -76,7 +80,7 @@ class EditorViewModel(
     private val _fontSizePt = MutableStateFlow(11)
     val fontSizePt: StateFlow<Int> = _fontSizePt.asStateFlow()
 
-    private val _lineSpacing = MutableStateFlow(1.5f)
+    private val _lineSpacing = MutableStateFlow(1.15f)
     val lineSpacing: StateFlow<Float> = _lineSpacing.asStateFlow()
 
     private val _statusMessage = MutableStateFlow<String?>(null)
@@ -85,16 +89,47 @@ class EditorViewModel(
     private val _atTriggerSignal = MutableStateFlow(false)
     val atTriggerSignal: StateFlow<Boolean> = _atTriggerSignal.asStateFlow()
 
-    private val _slashTriggerSignal = MutableStateFlow(false)
-    val slashTriggerSignal: StateFlow<Boolean> = _slashTriggerSignal.asStateFlow()
-
-    private val _wikiTriggerSignal = MutableStateFlow(false)
-    val wikiTriggerSignal: StateFlow<Boolean> = _wikiTriggerSignal.asStateFlow()
+    private var webViewReady = false
+    private var initialTabLoaded = false
+    private var initialPageSetupApplied = false
 
     init {
         viewModelScope.launch {
             repository.markOpened(documentId)
         }
+        viewModelScope.launch {
+            tabs.collect { tabList ->
+                if (webViewReady && !initialTabLoaded && tabList.isNotEmpty()) {
+                    loadActiveTabIntoWebView(tabList)
+                }
+            }
+        }
+        viewModelScope.launch {
+            document.collect { doc ->
+                if (webViewReady && !initialPageSetupApplied && doc != null) {
+                    applyDocPageSetup(doc)
+                }
+            }
+        }
+    }
+
+    private fun loadActiveTabIntoWebView(tabList: List<DocumentTabEntity>) {
+        val tab = tabList.firstOrNull { it.id == _activeTabId.value } ?: tabList.firstOrNull() ?: return
+        _activeTabId.value = tab.id
+        initialTabLoaded = true
+        controller.setHtml(tab.contentHtml, tab.id)
+        controller.setEditable(_isEditMode.value)
+    }
+
+    private fun applyDocPageSetup(doc: DocumentEntity) {
+        initialPageSetupApplied = true
+        controller.applyPageSetup(
+            doc.isPageless,
+            doc.printLayoutEnabled,
+            doc.pageOrientation,
+            doc.pageColorHex,
+            doc.paperSize
+        )
     }
 
     fun getActiveTab(): DocumentTabEntity? {
@@ -104,17 +139,20 @@ class EditorViewModel(
     }
 
     fun selectTab(tab: DocumentTabEntity) {
+        if (_activeTabId.value == tab.id) return
+        controller.flushSave()
         _activeTabId.value = tab.id
-        controller.setHtml(tab.contentHtml)
+        controller.setHtml(tab.contentHtml, tab.id)
     }
 
     fun onWebViewReady() {
-        val tab = getActiveTab() ?: return
-        _activeTabId.value = tab.id
-        controller.setHtml(tab.contentHtml)
-        controller.setEditable(_isEditMode.value)
+        webViewReady = true
+        val tabList = tabs.value
+        if (tabList.isNotEmpty()) {
+            loadActiveTabIntoWebView(tabList)
+        }
         document.value?.let { doc ->
-            controller.applyPageSetup(doc.isPageless, doc.printLayoutEnabled, doc.pageOrientation, doc.pageColorHex, doc.paperSize)
+            applyDocPageSetup(doc)
         }
     }
 
@@ -124,6 +162,10 @@ class EditorViewModel(
     }
 
     fun exitEditMode(saveSnapshot: Boolean = false) {
+        if (_markupState.value.isDrawing) {
+            controller.toggleMarkupsMode(false)
+        }
+        controller.flushSave()
         _isEditMode.value = false
         controller.setEditable(false)
         if (saveSnapshot) {
@@ -133,6 +175,10 @@ class EditorViewModel(
                 repository.saveSnapshot(documentId, tab.id, label, tab.contentHtml)
             }
         }
+    }
+
+    fun flushBeforeExit() {
+        controller.flushSave()
     }
 
     fun toggleSuggestingMode() {
@@ -148,25 +194,44 @@ class EditorViewModel(
         controller.setDarkCanvas(next, document.value?.pageColorHex ?: "#FFFFFF")
     }
 
-    fun onHtmlChangedFromJs(newHtml: String) {
-        val tab = getActiveTab() ?: return
+    fun onHtmlChangedFromJs(tabId: String, newHtml: String) {
+        val targetTab = tabs.value.firstOrNull { it.id == tabId } ?: getActiveTab() ?: return
         viewModelScope.launch {
-            repository.saveTabContent(documentId, tab, newHtml)
+            repository.saveTabContent(documentId, targetTab, newHtml)
         }
     }
 
-    fun updateSelectionState(state: EditorSelectionState) { _selectionState.value = state }
+    fun updateSelectionState(state: EditorSelectionState) {
+        _selectionState.value = state
+        _fontSizePt.value = state.fontSizePt
+    }
+
+    fun updateMarkupState(state: MarkupState) {
+        _markupState.value = state
+    }
+
     fun updateStats(stats: DocumentStats) { _stats.value = stats }
     fun updateOutline(items: List<OutlineItem>) { _outline.value = items }
     fun updateFindState(state: FindResultState) { _findState.value = state }
     fun triggerAtMenu() { _atTriggerSignal.value = true }
     fun consumeAtTrigger() { _atTriggerSignal.value = false }
-    fun triggerSlashMenu() { _slashTriggerSignal.value = true }
-    fun consumeSlashTrigger() { _slashTriggerSignal.value = false }
-    fun triggerWikiMenu() { _wikiTriggerSignal.value = true }
-    fun consumeWikiTrigger() { _wikiTriggerSignal.value = false }
     fun clearStatusMessage() { _statusMessage.value = null }
-    fun postSmartMessage(msg: String) { _statusMessage.value = msg }
+    fun postMessage(msg: String) { _statusMessage.value = msg }
+
+    fun toggleMarkupsMode(enable: Boolean? = null) {
+        if (enable == true && !_isEditMode.value) {
+            enterEditMode()
+        }
+        controller.toggleMarkupsMode(enable)
+    }
+
+    fun setMarkupsVisible(visible: Boolean) {
+        controller.setMarkupsVisible(visible)
+    }
+
+    fun runSpellCheck() {
+        controller.runSpellCheck()
+    }
 
     fun changeFontSize(delta: Int) {
         val next = (_fontSizePt.value + delta).coerceIn(8, 72)
@@ -201,24 +266,84 @@ class EditorViewModel(
                 documentId, nextPageless, nextPrint, doc.pageOrientation, doc.paperSize, doc.pageColorHex
             )
             controller.applyPageSetup(nextPageless, nextPrint, doc.pageOrientation, doc.pageColorHex, doc.paperSize)
-            _statusMessage.value = if (nextPrint) "Print layout ON" else "Print layout OFF (Pageless flow)"
         }
     }
 
     fun updatePageSetup(isPageless: Boolean, orientation: String, paperSize: String, pageColorHex: String) {
         val doc = document.value ?: return
+        val effectivePrint = if (isPageless) false else doc.printLayoutEnabled
         viewModelScope.launch {
-            repository.updatePageSetup(documentId, isPageless, doc.printLayoutEnabled, orientation, paperSize, pageColorHex)
-            controller.applyPageSetup(isPageless, doc.printLayoutEnabled, orientation, pageColorHex, paperSize)
-            _statusMessage.value = "Page setup updated"
+            repository.updatePageSetup(documentId, isPageless, effectivePrint, orientation, paperSize, pageColorHex)
+            controller.applyPageSetup(isPageless, effectivePrint, orientation, pageColorHex, paperSize)
         }
+    }
+
+    // --- Safe Compressed Image Insertion (IO thread, avoids SQLiteBlobTooBigException) ---
+    fun insertImageFromUri(context: Context, uri: Uri) {
+        viewModelScope.launch {
+            val dataUrl = withContext(Dispatchers.IO) {
+                runCatching {
+                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
+                    val maxDim = 1080
+                    var sample = 1
+                    while (opts.outWidth / sample > maxDim * 2 || opts.outHeight / sample > maxDim * 2) {
+                        sample *= 2
+                    }
+                    val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    val bmp = context.contentResolver.openInputStream(uri)?.use {
+                        BitmapFactory.decodeStream(it, null, decodeOpts)
+                    } ?: return@runCatching null
+                    val scaled = scaleBitmapIfNeeded(bmp, maxDim)
+                    val baos = ByteArrayOutputStream()
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 82, baos)
+                    if (scaled !== bmp) scaled.recycle()
+                    bmp.recycle()
+                    "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                }.getOrNull()
+            }
+            if (dataUrl != null) {
+                controller.insertImage(dataUrl)
+            } else {
+                _statusMessage.value = "Could not load image"
+            }
+        }
+    }
+
+    fun insertImageFromBitmap(bitmap: Bitmap) {
+        viewModelScope.launch {
+            val dataUrl = withContext(Dispatchers.IO) {
+                runCatching {
+                    val scaled = scaleBitmapIfNeeded(bitmap, 1080)
+                    val baos = ByteArrayOutputStream()
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 82, baos)
+                    if (scaled !== bitmap) scaled.recycle()
+                    "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                }.getOrNull()
+            }
+            if (dataUrl != null) {
+                controller.insertImage(dataUrl)
+            }
+        }
+    }
+
+    private fun scaleBitmapIfNeeded(src: Bitmap, maxDim: Int): Bitmap {
+        val w = src.width
+        val h = src.height
+        if (w <= maxDim && h <= maxDim) return src
+        val ratio = minOf(maxDim.toFloat() / w, maxDim.toFloat() / h)
+        val nw = (w * ratio).toInt().coerceAtLeast(1)
+        val nh = (h * ratio).toInt().coerceAtLeast(1)
+        return Bitmap.createScaledBitmap(src, nw, nh, true)
     }
 
     // --- Tabs Actions ---
     fun addTab(title: String, parentTabId: String? = null) {
         viewModelScope.launch {
+            controller.flushSave()
             val newTab = repository.addTab(documentId, title, parentTabId)
-            selectTab(newTab)
+            _activeTabId.value = newTab.id
+            controller.setHtml(newTab.contentHtml, newTab.id)
         }
     }
 
@@ -232,8 +357,18 @@ class EditorViewModel(
 
     fun deleteTab(tab: DocumentTabEntity) {
         viewModelScope.launch {
+            val wasActive = _activeTabId.value == tab.id ||
+                tabs.value.firstOrNull { it.id == _activeTabId.value }?.parentTabId == tab.id
             val ok = repository.deleteTab(tab)
-            if (!ok) _statusMessage.value = "Cannot delete the only tab"
+            if (!ok) {
+                _statusMessage.value = "Cannot delete the only tab"
+            } else if (wasActive) {
+                val remaining = repository.getTabsOnce(documentId)
+                remaining.firstOrNull()?.let { nextTab ->
+                    _activeTabId.value = nextTab.id
+                    controller.setHtml(nextTab.contentHtml, nextTab.id)
+                }
+            }
         }
     }
 
@@ -282,7 +417,7 @@ class EditorViewModel(
         val tab = getActiveTab() ?: return
         viewModelScope.launch {
             repository.saveSnapshot(documentId, tab.id, label.ifBlank { "Saved version" }, tab.contentHtml)
-            _statusMessage.value = "Version snapshot saved"
+            _statusMessage.value = "Version saved"
         }
     }
 
@@ -290,7 +425,7 @@ class EditorViewModel(
         val tab = getActiveTab() ?: return
         viewModelScope.launch {
             repository.saveTabContent(documentId, tab, snapshot.contentHtml)
-            controller.setHtml(snapshot.contentHtml)
+            controller.setHtml(snapshot.contentHtml, tab.id)
             _statusMessage.value = "Version restored"
         }
     }
@@ -299,7 +434,7 @@ class EditorViewModel(
     fun printDocument(context: Context) {
         val wv = controller.webView ?: return
         val printManager = context.getSystemService(Context.PRINT_SERVICE) as? PrintManager ?: return
-        val jobName = document.value?.title ?: "Gravity Document"
+        val jobName = document.value?.title ?: "Document"
         val adapter = wv.createPrintDocumentAdapter(jobName)
         printManager.print(jobName, adapter, PrintAttributes.Builder().build())
     }
@@ -320,7 +455,7 @@ class EditorViewModel(
     fun makeCopy() {
         viewModelScope.launch {
             repository.makeCopy(documentId)
-            _statusMessage.value = "Document copy saved locally"
+            _statusMessage.value = "Copy created"
         }
     }
 
