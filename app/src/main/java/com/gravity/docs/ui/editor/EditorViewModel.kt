@@ -68,6 +68,9 @@ class EditorViewModel(
     private val _markupState = MutableStateFlow(MarkupState())
     val markupState: StateFlow<MarkupState> = _markupState.asStateFlow()
 
+    private val _historyState = MutableStateFlow(HistoryState())
+    val historyState: StateFlow<HistoryState> = _historyState.asStateFlow()
+
     private val _stats = MutableStateFlow(DocumentStats())
     val stats: StateFlow<DocumentStats> = _stats.asStateFlow()
 
@@ -208,6 +211,25 @@ class EditorViewModel(
 
     fun updateMarkupState(state: MarkupState) {
         _markupState.value = state
+    }
+
+    fun updateHistoryState(state: HistoryState) {
+        _historyState.value = state
+    }
+
+    fun undo() {
+        if (_markupState.value.isDrawing) controller.markupUndo()
+        else controller.undo()
+    }
+
+    fun redo() {
+        if (_markupState.value.isDrawing) controller.markupRedo()
+        else controller.redo()
+    }
+
+    fun openHeaderFooter(zone: String = "header") {
+        if (!_isEditMode.value) enterEditMode()
+        controller.openHeaderFooter(zone)
     }
 
     fun updateStats(stats: DocumentStats) { _stats.value = stats }
