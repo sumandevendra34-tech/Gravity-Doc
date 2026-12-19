@@ -92,6 +92,9 @@ class EditorViewModel(
     private val _atTriggerSignal = MutableStateFlow(false)
     val atTriggerSignal: StateFlow<Boolean> = _atTriggerSignal.asStateFlow()
 
+    private val _focusedCommentId = MutableStateFlow<String?>(null)
+    val focusedCommentId: StateFlow<String?> = _focusedCommentId.asStateFlow()
+
     private var webViewReady = false
     private var initialTabLoaded = false
     private var initialPageSetupApplied = false
@@ -399,18 +402,41 @@ class EditorViewModel(
     }
 
     // --- Comments Actions ---
+    fun focusComment(commentId: String?) {
+        _focusedCommentId.value = commentId
+        if (commentId != null) controller.scrollToComment(commentId)
+    }
+
+    fun acceptAllSuggestions() {
+        controller.acceptAllSuggestions()
+        _statusMessage.value = "All suggestions accepted"
+    }
+
+    fun rejectAllSuggestions() {
+        controller.rejectAllSuggestions()
+        _statusMessage.value = "All suggestions rejected"
+    }
+
     fun addComment(text: String, isActionItem: Boolean = false) {
         val tab = getActiveTab() ?: return
         val quoted = _selectionState.value.selectedText.take(120)
         viewModelScope.launch {
-            repository.addComment(documentId, tab.id, quoted, text, isActionItem)
+            val commentId = repository.addComment(documentId, tab.id, quoted, text, isActionItem)
+            if (quoted.isNotBlank()) {
+                controller.highlightComment(commentId)
+            }
             _statusMessage.value = "Comment added"
         }
     }
 
     fun toggleResolveComment(comment: CommentEntity) {
+        val nextResolved = !comment.isResolved
         viewModelScope.launch {
-            repository.updateComment(comment.copy(isResolved = !comment.isResolved))
+            repository.updateComment(comment.copy(isResolved = nextResolved))
+            controller.setCommentResolved(comment.id, nextResolved)
+            if (nextResolved && _focusedCommentId.value == comment.id) {
+                _focusedCommentId.value = null
+            }
         }
     }
 
@@ -431,7 +457,13 @@ class EditorViewModel(
     }
 
     fun deleteComment(comment: CommentEntity) {
-        viewModelScope.launch { repository.deleteComment(comment) }
+        viewModelScope.launch {
+            repository.deleteComment(comment)
+            controller.removeCommentHighlight(comment.id)
+            if (_focusedCommentId.value == comment.id) {
+                _focusedCommentId.value = null
+            }
+        }
     }
 
     // --- Version Snapshots ---
