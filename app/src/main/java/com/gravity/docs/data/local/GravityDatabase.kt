@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import com.gravity.docs.data.local.dao.DocumentDao
 import com.gravity.docs.data.local.entity.CommentEntity
 import com.gravity.docs.data.local.entity.DocumentEntity
@@ -18,7 +19,7 @@ import com.gravity.docs.data.local.entity.VersionSnapshotEntity
         VersionSnapshotEntity::class
     ],
     version = 1,
-    exportSchema = false
+    exportSchema = true
 )
 abstract class GravityDatabase : RoomDatabase() {
     abstract fun documentDao(): DocumentDao
@@ -27,6 +28,12 @@ abstract class GravityDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: GravityDatabase? = null
 
+        /**
+         * Explicit Room migrations so schema upgrades preserve user documents
+         * without ever dropping tables destructively.
+         */
+        val MIGRATIONS: Array<Migration> = arrayOf()
+
         fun getInstance(context: Context): GravityDatabase {
             return INSTANCE ?: synchronized(this) {
                 Room.databaseBuilder(
@@ -34,7 +41,7 @@ abstract class GravityDatabase : RoomDatabase() {
                     GravityDatabase::class.java,
                     "gravity_docs.db"
                 )
-                    .fallbackToDestructiveMigration()
+                    .addMigrations(*MIGRATIONS)
                     .build()
                     .also { INSTANCE = it }
             }
