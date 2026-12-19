@@ -1,67 +1,59 @@
 package com.gravity.docs.ui.editor
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Comment
-import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.FindReplace
-import androidx.compose.material.icons.filled.FormatListNumbered
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Draw
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HorizontalRule
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.InsertPageBreak
-import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Numbers
-import androidx.compose.material.icons.filled.Pages
-import androidx.compose.material.icons.filled.Print
 import androidx.compose.material.icons.filled.Remove
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Title
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,14 +68,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.gravity.docs.data.local.entity.CommentEntity
 import com.gravity.docs.data.local.entity.DocumentEntity
-import com.gravity.docs.data.local.entity.VersionSnapshotEntity
-import java.text.SimpleDateFormat
-import java.util.Date
+import com.gravity.docs.util.ExportFormat
 import org.json.JSONArray
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,31 +89,354 @@ fun InsertBottomSheet(
     onInsertPageBreak: () -> Unit,
     onInsertPageNumber: () -> Unit,
     onInsertFootnote: () -> Unit,
-    onInsertDropdown: () -> Unit,
     onDismiss: () -> Unit
 ) {
+    var showImageSource by remember { mutableStateOf(false) }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .verticalScroll(rememberScrollState())
                 .padding(bottom = 24.dp)
         ) {
-            Text("Insert", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            HorizontalDivider()
-            ListItem(headlineContent = { Text("Link") }, leadingContent = { Icon(Icons.Default.Link, null) }, modifier = Modifier.clickable { onDismiss(); onInsertLink() })
-            ListItem(headlineContent = { Text("Comment") }, leadingContent = { Icon(Icons.AutoMirrored.Filled.Comment, null) }, modifier = Modifier.clickable { onDismiss(); onInsertComment() })
-            ListItem(headlineContent = { Text("Image (From photos)") }, leadingContent = { Icon(Icons.Default.Image, null) }, modifier = Modifier.clickable { onDismiss(); onInsertImageFromPhotos() })
-            ListItem(headlineContent = { Text("Image (From camera)") }, leadingContent = { Icon(Icons.Default.CameraAlt, null) }, modifier = Modifier.clickable { onDismiss(); onInsertImageFromCamera() })
-            ListItem(headlineContent = { Text("Table") }, leadingContent = { Icon(Icons.Default.TableChart, null) }, modifier = Modifier.clickable { onDismiss(); onInsertTable() })
-            ListItem(headlineContent = { Text("Markups (Draw)") }, leadingContent = { Icon(Icons.Default.Draw, null) }, modifier = Modifier.clickable { onDismiss(); onToggleMarkups() })
-            ListItem(headlineContent = { Text("Horizontal line") }, leadingContent = { Icon(Icons.Default.HorizontalRule, null) }, modifier = Modifier.clickable { onDismiss(); onInsertHorizontalLine() })
-            if (!isPageless) {
-                ListItem(headlineContent = { Text("Page break") }, leadingContent = { Icon(Icons.Default.InsertPageBreak, null) }, modifier = Modifier.clickable { onDismiss(); onInsertPageBreak() })
-                ListItem(headlineContent = { Text("Page number") }, leadingContent = { Icon(Icons.Default.Numbers, null) }, modifier = Modifier.clickable { onDismiss(); onInsertPageNumber() })
+            if (showImageSource) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showImageSource = false }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    IconButton(onClick = { showImageSource = false }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                    Text("Image", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                }
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("From photos") },
+                    leadingContent = { Icon(Icons.Default.Image, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertImageFromPhotos() }
+                )
+                ListItem(
+                    headlineContent = { Text("From camera") },
+                    leadingContent = { Icon(Icons.Default.CameraAlt, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertImageFromCamera() }
+                )
+            } else {
+                Text(
+                    "Insert",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Link") },
+                    leadingContent = { Icon(Icons.Default.Link, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertLink() }
+                )
+                ListItem(
+                    headlineContent = { Text("Comment") },
+                    leadingContent = { Icon(Icons.AutoMirrored.Filled.Comment, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertComment() }
+                )
+                ListItem(
+                    headlineContent = { Text("Image") },
+                    leadingContent = { Icon(Icons.Default.Image, null) },
+                    trailingContent = { Icon(Icons.Default.ChevronRight, null) },
+                    modifier = Modifier.clickable { showImageSource = true }
+                )
+                ListItem(
+                    headlineContent = { Text("Table") },
+                    leadingContent = { Icon(Icons.Default.TableChart, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertTable() }
+                )
+                ListItem(
+                    headlineContent = { Text("Markups") },
+                    leadingContent = { Icon(Icons.Default.Draw, null) },
+                    modifier = Modifier.clickable { onDismiss(); onToggleMarkups() }
+                )
+                ListItem(
+                    headlineContent = { Text("Horizontal line") },
+                    leadingContent = { Icon(Icons.Default.HorizontalRule, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertHorizontalLine() }
+                )
+                if (!isPageless) {
+                    ListItem(
+                        headlineContent = { Text("Page break") },
+                        leadingContent = { Icon(Icons.Default.InsertPageBreak, null) },
+                        modifier = Modifier.clickable { onDismiss(); onInsertPageBreak() }
+                    )
+                    ListItem(
+                        headlineContent = { Text("Page number") },
+                        leadingContent = { Icon(Icons.Default.Numbers, null) },
+                        modifier = Modifier.clickable { onDismiss(); onInsertPageNumber() }
+                    )
+                }
+                ListItem(
+                    headlineContent = { Text("Footnote") },
+                    leadingContent = { Icon(Icons.Default.Title, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertFootnote() }
+                )
             }
-            ListItem(headlineContent = { Text("Footnote") }, leadingContent = { Icon(Icons.Default.Title, null) }, modifier = Modifier.clickable { onDismiss(); onInsertFootnote() })
-            ListItem(headlineContent = { Text("Dropdown chip (@)") }, leadingContent = { Icon(Icons.Default.Label, null) }, modifier = Modifier.clickable { onDismiss(); onInsertDropdown() })
         }
+    }
+}
+
+private enum class OverflowSubMenu { MAIN, WORD_COUNT, SHARE_EXPORT }
+
+/**
+ * Exact Google Docs Android right-side overflow panel (matches screen-20261219-153528.mp4).
+ */
+@Composable
+fun GoogleDocsRightOverflowMenu(
+    doc: DocumentEntity,
+    isEditMode: Boolean,
+    isSuggesting: Boolean,
+    isDarkCanvas: Boolean,
+    markupState: MarkupState,
+    stats: DocumentStats,
+    onRenameClick: () -> Unit,
+    onToggleDarkCanvas: () -> Unit,
+    onTogglePrintLayout: () -> Unit,
+    onToggleViewingMode: () -> Unit,
+    onToggleSuggesting: () -> Unit,
+    onToggleShowMarkups: (Boolean) -> Unit,
+    onOpenTabs: () -> Unit,
+    onOpenOutline: () -> Unit,
+    onOpenFindReplace: () -> Unit,
+    onSpellCheck: () -> Unit,
+    onOpenPageSetup: () -> Unit,
+    onMakeCopy: () -> Unit,
+    onPrintPdf: () -> Unit,
+    onExportFormat: (ExportFormat) -> Unit,
+    onToggleStar: () -> Unit,
+    onOpenDetails: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var subMenu by remember { mutableStateOf(OverflowSubMenu.MAIN) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.35f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onDismiss
+            )
+    ) {
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            tonalElevation = 8.dp,
+            shadowElevation = 12.dp,
+            shape = RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .width(276.dp)
+                .then(
+                    if (subMenu == OverflowSubMenu.WORD_COUNT) Modifier else Modifier.fillMaxHeight()
+                )
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+        ) {
+            when (subMenu) {
+                OverflowSubMenu.MAIN -> {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxHeight()
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 8.dp)
+                    ) {
+                        // Document title + Rename pencil
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = doc.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { onDismiss(); onRenameClick() }) {
+                                Icon(Icons.Default.Edit, contentDescription = "Rename", modifier = Modifier.size(20.dp))
+                            }
+                        }
+                        HorizontalDivider()
+
+                        OverflowMenuTextRow(
+                            text = if (isDarkCanvas) "View in light theme" else "View in dark theme",
+                            onClick = { onDismiss(); onToggleDarkCanvas() }
+                        )
+                        OverflowMenuSwitchRow(
+                            text = "Print layout",
+                            checked = doc.printLayoutEnabled && !doc.isPageless,
+                            onCheckedChange = { onTogglePrintLayout() }
+                        )
+                        OverflowMenuSwitchRow(
+                            text = "Viewing mode",
+                            checked = !isEditMode,
+                            onCheckedChange = { onDismiss(); onToggleViewingMode() }
+                        )
+                        OverflowMenuSwitchRow(
+                            text = "Suggest changes",
+                            checked = isSuggesting,
+                            onCheckedChange = { onToggleSuggesting() }
+                        )
+                        if (markupState.hasMarkups) {
+                            OverflowMenuSwitchRow(
+                                text = "Show markups",
+                                checked = markupState.visible,
+                                onCheckedChange = { onToggleShowMarkups(it) }
+                            )
+                        }
+
+                        OverflowMenuTextRow(text = "Document tabs", onClick = { onDismiss(); onOpenTabs() })
+                        OverflowMenuTextRow(text = "Document outline", onClick = { onDismiss(); onOpenOutline() })
+                        OverflowMenuTextRow(text = "Find and replace", onClick = { onDismiss(); onOpenFindReplace() })
+                        OverflowMenuTextRow(text = "Spell check", onClick = { onDismiss(); onSpellCheck() })
+                        OverflowMenuTextRow(text = "Page setup", onClick = { onDismiss(); onOpenPageSetup() })
+                        OverflowMenuChevronRow(text = "Word count", onClick = { subMenu = OverflowSubMenu.WORD_COUNT })
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                        OverflowMenuTextRow(text = "Make a copy", onClick = { onDismiss(); onMakeCopy() })
+                        OverflowMenuChevronRow(text = "Share and export", onClick = { subMenu = OverflowSubMenu.SHARE_EXPORT })
+                        OverflowMenuSwitchRow(
+                            text = "Available offline",
+                            checked = true,
+                            onCheckedChange = {}
+                        )
+                        OverflowMenuSwitchRow(
+                            text = "Star",
+                            checked = doc.isStarred,
+                            onCheckedChange = { onToggleStar() }
+                        )
+                        OverflowMenuTextRow(text = "Details", onClick = { onDismiss(); onOpenDetails() })
+                        Spacer(Modifier.height(16.dp))
+                    }
+                }
+
+                OverflowSubMenu.WORD_COUNT -> {
+                    Column(modifier = Modifier.padding(bottom = 16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { subMenu = OverflowSubMenu.MAIN }
+                                .padding(horizontal = 8.dp, vertical = 10.dp)
+                        ) {
+                            IconButton(onClick = { subMenu = OverflowSubMenu.MAIN }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                            Text("Word count", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                        }
+                        HorizontalDivider()
+                        WordCountRow("Words", "${stats.words}")
+                        WordCountRow("Characters", "${stats.chars}")
+                        WordCountRow("Characters\nexcluding spaces", "${stats.charsNoSpace}")
+                        if (stats.selWords > 0) {
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                            WordCountRow("Selected words", "${stats.selWords}")
+                            WordCountRow("Selected characters", "${stats.selChars}")
+                        }
+                    }
+                }
+
+                OverflowSubMenu.SHARE_EXPORT -> {
+                    Column(modifier = Modifier.padding(bottom = 16.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { subMenu = OverflowSubMenu.MAIN }
+                                .padding(horizontal = 8.dp, vertical = 10.dp)
+                        ) {
+                            IconButton(onClick = { subMenu = OverflowSubMenu.MAIN }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                            }
+                            Text("Share and export", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                        }
+                        HorizontalDivider()
+                        OverflowMenuTextRow(text = "Print / Save as PDF", onClick = { onDismiss(); onPrintPdf() })
+                        ExportFormat.entries.forEach { fmt ->
+                            OverflowMenuTextRow(
+                                text = "Save as ${fmt.label}",
+                                onClick = { onDismiss(); onExportFormat(fmt) }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OverflowMenuTextRow(text: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun OverflowMenuChevronRow(text: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(start = 20.dp, end = 16.dp, top = 13.dp, bottom = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge)
+        Icon(Icons.Default.ChevronRight, contentDescription = null, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun OverflowMenuSwitchRow(text: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onCheckedChange(!checked) }
+            .padding(start = 20.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun WordCountRow(label: String, value: String) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Text(value, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
     }
 }
 
@@ -136,7 +449,12 @@ fun AtSmartChipsSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(modifier = Modifier.padding(bottom = 24.dp)) {
-            Text("Smart chips (@)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
+            Text(
+                "Smart chips",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+            )
             HorizontalDivider()
             ListItem(
                 headlineContent = { Text("Checklist") },
@@ -163,134 +481,6 @@ fun AtSmartChipsSheet(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DocumentMoreBottomSheet(
-    doc: DocumentEntity,
-    isSuggesting: Boolean,
-    isDarkCanvas: Boolean,
-    onTogglePrintLayout: () -> Unit,
-    onToggleSuggesting: () -> Unit,
-    onOpenOutline: () -> Unit,
-    onOpenFindReplace: () -> Unit,
-    onToggleDarkCanvas: () -> Unit,
-    onOpenPageSetup: () -> Unit,
-    onOpenWordCount: () -> Unit,
-    onOpenExport: () -> Unit,
-    onPrintPdf: () -> Unit,
-    onMakeCopy: () -> Unit,
-    onOpenHistory: () -> Unit,
-    onOpenBacklinks: () -> Unit,
-    onToggleStar: () -> Unit,
-    onOpenDetails: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(
-            modifier = Modifier
-                .verticalScroll(rememberScrollState())
-                .padding(bottom = 24.dp)
-        ) {
-            ListItem(
-                headlineContent = { Text("Print layout") },
-                leadingContent = { Icon(Icons.Default.Pages, null) },
-                trailingContent = { Switch(checked = doc.printLayoutEnabled, onCheckedChange = { onTogglePrintLayout() }) }
-            )
-            ListItem(
-                headlineContent = { Text("Suggest changes") },
-                leadingContent = { Icon(Icons.Default.EditNote, null) },
-                trailingContent = { Switch(checked = isSuggesting, onCheckedChange = { onToggleSuggesting() }) }
-            )
-            HorizontalDivider()
-            ListItem(headlineContent = { Text("Document outline") }, leadingContent = { Icon(Icons.AutoMirrored.Filled.List, null) }, modifier = Modifier.clickable { onDismiss(); onOpenOutline() })
-            ListItem(headlineContent = { Text("Find and replace") }, leadingContent = { Icon(Icons.Default.FindReplace, null) }, modifier = Modifier.clickable { onDismiss(); onOpenFindReplace() })
-            ListItem(
-                headlineContent = { Text(if (isDarkCanvas) "View in light theme" else "View in dark theme") },
-                leadingContent = { Icon(Icons.Default.DarkMode, null) },
-                modifier = Modifier.clickable { onDismiss(); onToggleDarkCanvas() }
-            )
-            ListItem(headlineContent = { Text("Page setup") }, leadingContent = { Icon(Icons.Default.Pages, null) }, modifier = Modifier.clickable { onDismiss(); onOpenPageSetup() })
-            ListItem(headlineContent = { Text("Word count") }, leadingContent = { Icon(Icons.Default.FormatListNumbered, null) }, modifier = Modifier.clickable { onDismiss(); onOpenWordCount() })
-            HorizontalDivider()
-            ListItem(headlineContent = { Text("Share & export (DOCX, HTML, TXT, MD)") }, leadingContent = { Icon(Icons.Default.Share, null) }, modifier = Modifier.clickable { onDismiss(); onOpenExport() })
-            ListItem(headlineContent = { Text("Print / Save as PDF") }, leadingContent = { Icon(Icons.Default.Print, null) }, modifier = Modifier.clickable { onDismiss(); onPrintPdf() })
-            ListItem(headlineContent = { Text("Make a copy") }, leadingContent = { Icon(Icons.Default.ContentCopy, null) }, modifier = Modifier.clickable { onDismiss(); onMakeCopy() })
-            ListItem(headlineContent = { Text("Version history (Local ROM)") }, leadingContent = { Icon(Icons.Default.History, null) }, modifier = Modifier.clickable { onDismiss(); onOpenHistory() })
-            HorizontalDivider()
-            ListItem(
-                headlineContent = { Text(if (doc.isStarred) "Starred" else "Add to Starred") },
-                leadingContent = { Icon(if (doc.isStarred) Icons.Default.Star else Icons.Default.StarBorder, null) },
-                trailingContent = { Switch(checked = doc.isStarred, onCheckedChange = { onToggleStar() }) }
-            )
-            ListItem(headlineContent = { Text("Backlinks ([[Wiki-Links]])") }, leadingContent = { Icon(Icons.Default.Link, null) }, modifier = Modifier.clickable { onDismiss(); onOpenBacklinks() })
-            ListItem(headlineContent = { Text("Details") }, leadingContent = { Icon(Icons.Default.Info, null) }, modifier = Modifier.clickable { onDismiss(); onOpenDetails() })
-        }
-    }
-}
-
-@Composable
-fun PageSetupDialog(
-    doc: DocumentEntity,
-    onSave: (pageless: Boolean, orientation: String, paperSize: String, pageColor: String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var pageless by remember { mutableStateOf(doc.isPageless) }
-    var orientation by remember { mutableStateOf(doc.pageOrientation) }
-    var paperSize by remember { mutableStateOf(doc.paperSize) }
-    var pageColor by remember { mutableStateOf(doc.pageColorHex) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Page setup") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Pageless", fontWeight = FontWeight.SemiBold)
-                    Switch(checked = pageless, onCheckedChange = { pageless = it })
-                }
-                if (!pageless) {
-                    Text("Orientation", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = orientation == "PORTRAIT", onClick = { orientation = "PORTRAIT" }, label = { Text("Portrait") })
-                        FilterChip(selected = orientation == "LANDSCAPE", onClick = { orientation = "LANDSCAPE" }, label = { Text("Landscape") })
-                    }
-                    Text("Paper size", style = MaterialTheme.typography.labelLarge)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("A4", "LETTER", "LEGAL").forEach { sz ->
-                            FilterChip(selected = paperSize == sz, onClick = { paperSize = sz }, label = { Text(sz) })
-                        }
-                    }
-                }
-                Text("Page color", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    listOf("#FFFFFF", "#FAF7F2", "#EEF3F7", "#F0FDF4", "#FEFCE8").forEach { hex ->
-                        Box(
-                            modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(Color(android.graphics.Color.parseColor(hex)))
-                                .border(
-                                    width = if (pageColor == hex) 2.5.dp else 1.dp,
-                                    color = if (pageColor == hex) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                                    shape = CircleShape
-                                )
-                                .clickable { pageColor = hex }
-                        )
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSave(pageless, orientation, paperSize, pageColor); onDismiss() }) { Text("Apply") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 fun CommentsBottomSheet(
     comments: List<CommentEntity>,
     onAddComment: (String, Boolean) -> Unit,
@@ -300,6 +490,31 @@ fun CommentsBottomSheet(
     onDeleteComment: (CommentEntity) -> Unit,
     onDismiss: () -> Unit
 ) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        CommentsPanelBody(
+            comments = comments,
+            onAddComment = onAddComment,
+            onReplyComment = onReplyComment,
+            onEditComment = onEditComment,
+            onToggleResolve = onToggleResolve,
+            onDeleteComment = onDeleteComment,
+            onDismiss = onDismiss,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)
+        )
+    }
+}
+
+@Composable
+fun CommentsPanelBody(
+    comments: List<CommentEntity>,
+    onAddComment: (String, Boolean) -> Unit,
+    onReplyComment: (CommentEntity, String) -> Unit,
+    onEditComment: (CommentEntity, String) -> Unit,
+    onToggleResolve: (CommentEntity) -> Unit,
+    onDeleteComment: (CommentEntity) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     var draft by remember { mutableStateOf("") }
     var isAction by remember { mutableStateOf(false) }
     var replyTarget by remember { mutableStateOf<CommentEntity?>(null) }
@@ -307,35 +522,52 @@ fun CommentsBottomSheet(
     var editTarget by remember { mutableStateOf<CommentEntity?>(null) }
     var editDraft by remember { mutableStateOf("") }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp)) {
-            Text("Comments (${comments.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(10.dp))
-            OutlinedTextField(
-                value = draft,
-                onValueChange = { draft = it },
-                placeholder = { Text("Add a comment...") },
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = isAction, onCheckedChange = { isAction = it })
-                    Text("Action item", style = MaterialTheme.typography.bodyMedium)
-                }
-                TextButton(
-                    enabled = draft.isNotBlank(),
-                    onClick = {
-                        onAddComment(draft.trim(), isAction)
-                        draft = ""
-                        isAction = false
-                    }
-                ) { Text("Post") }
+    Column(modifier = modifier) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Comments", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+            IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Close") }
+        }
+        OutlinedTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            placeholder = { Text("Add a comment...") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = isAction, onCheckedChange = { isAction = it })
+                Text("Action item", style = MaterialTheme.typography.bodyMedium)
             }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            TextButton(
+                enabled = draft.isNotBlank(),
+                onClick = {
+                    onAddComment(draft.trim(), isAction)
+                    draft = ""
+                    isAction = false
+                }
+            ) { Text("Post") }
+        }
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        if (comments.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(160.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "Start a discussion",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        } else {
             LazyColumn(modifier = Modifier.height(280.dp)) {
                 items(comments, key = { it.id }) { c ->
                     val replies = remember(c.repliesJson) {
@@ -419,49 +651,6 @@ fun CommentsBottomSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun VersionHistoryBottomSheet(
-    snapshots: List<VersionSnapshotEntity>,
-    onCreateSnapshot: (String) -> Unit,
-    onRestoreSnapshot: (VersionSnapshotEntity) -> Unit,
-    onDismiss: () -> Unit
-) {
-    var labelText by remember { mutableStateOf("") }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp).padding(bottom = 24.dp)) {
-            Text("Local Version History", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = labelText,
-                    onValueChange = { labelText = it },
-                    placeholder = { Text("Snapshot label (optional)") },
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                OutlinedButton(onClick = {
-                    onCreateSnapshot(labelText.ifBlank { "Manual save" })
-                    labelText = ""
-                }) { Text("Save") }
-            }
-            HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-            LazyColumn(modifier = Modifier.height(260.dp)) {
-                items(snapshots, key = { it.id }) { snap ->
-                    val ts = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()).format(Date(snap.createdAt))
-                    ListItem(
-                        headlineContent = { Text(snap.label, fontWeight = FontWeight.SemiBold) },
-                        supportingContent = { Text(ts) },
-                        trailingContent = {
-                            TextButton(onClick = { onRestoreSnapshot(snap); onDismiss() }) { Text("Restore") }
-                        }
-                    )
-                }
-            }
-        }
-    }
-}
-
 @Composable
 fun InsertTableDialog(
     onConfirm: (rows: Int, cols: Int) -> Unit,
@@ -498,67 +687,4 @@ fun InsertTableDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
-}
-
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun SlashCommandsSheet(
-    isPageless: Boolean,
-    onCommand: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-            Text("Slash Commands (/)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            HorizontalDivider()
-            listOf(
-                "/table" to "Insert Table",
-                "/latex" to "Insert LaTeX Formula",
-                "/diagram" to "Code → Diagram (Offline SVG)",
-                "/design" to "Render LLM Design (HTML/CSS/SVG)",
-                "/wikilink" to "Link Another Document ([[...]])",
-                "/checklist" to "Insert Checklist",
-                "/line" to "Insert Horizontal Line"
-            ).forEach { (cmd, desc) ->
-                ListItem(
-                    headlineContent = { Text(cmd, fontWeight = FontWeight.Bold) },
-                    supportingContent = { Text(desc) },
-                    modifier = Modifier.clickable { onDismiss(); onCommand(cmd) }
-                )
-            }
-            if (!isPageless) {
-                ListItem(
-                    headlineContent = { Text("/pagebreak", fontWeight = FontWeight.Bold) },
-                    supportingContent = { Text("Insert Page Break") },
-                    modifier = Modifier.clickable { onDismiss(); onCommand("/pagebreak") }
-                )
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun WikiLinkPickerSheet(
-    documents: List<DocumentEntity>,
-    onPick: (DocumentEntity) -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.padding(bottom = 24.dp)) {
-            Text("Link Document ([[Wiki-Link]])", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-            HorizontalDivider()
-            LazyColumn(modifier = Modifier.height(280.dp)) {
-                items(documents, key = { it.id }) { d ->
-                    ListItem(
-                        headlineContent = { Text(d.title, fontWeight = FontWeight.Medium) },
-                        supportingContent = { Text(d.folderName) },
-                        leadingContent = { Icon(Icons.Default.Link, null, tint = MaterialTheme.colorScheme.primary) },
-                        modifier = Modifier.clickable { onPick(d); onDismiss() }
-                    )
-                }
-            }
-        }
-    }
 }
