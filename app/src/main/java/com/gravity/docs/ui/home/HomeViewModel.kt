@@ -48,11 +48,20 @@ class HomeViewModel(
     private val _statusMessage = MutableStateFlow<String?>(null)
     val statusMessage: StateFlow<String?> = _statusMessage.asStateFlow()
 
-    val settings: StateFlow<UserSettings> = settingsStore.settingsFlow.stateIn(
+    // Nullable until the first real DataStore emission arrives (prevents 1-frame lock flash)
+    val settingsOrNull: StateFlow<UserSettings?> = settingsStore.settingsFlow.stateIn(
         viewModelScope,
-        SharingStarted.WhileSubscribed(5000),
-        UserSettings()
+        SharingStarted.Eagerly,
+        null
     )
+
+    val settings: StateFlow<UserSettings> = settingsOrNull
+        .map { it ?: UserSettings() }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            UserSettings()
+        )
 
     val documents: StateFlow<List<DocumentEntity>> = combine(
         _section,
@@ -107,6 +116,10 @@ class HomeViewModel(
 
     fun setThemeMode(mode: AppThemeMode) {
         viewModelScope.launch { settingsStore.setThemeMode(mode) }
+    }
+
+    fun setUseDynamicColor(enabled: Boolean) {
+        viewModelScope.launch { settingsStore.setUseDynamicColor(enabled) }
     }
 
     fun setCreateWordFiles(enabled: Boolean) {
