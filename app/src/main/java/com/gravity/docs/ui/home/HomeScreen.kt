@@ -23,10 +23,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
@@ -35,16 +32,17 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.DriveFileRenameOutline
 import androidx.compose.material.icons.filled.DriveFileMove
+import androidx.compose.material.icons.filled.DriveFileRenameOutline
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.OfflinePin
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Schedule
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Star
@@ -96,12 +94,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.gravity.docs.data.local.SortOrder
 import com.gravity.docs.data.local.entity.DocumentEntity
 import com.gravity.docs.util.ExportFormat
 import com.gravity.docs.util.TemplateLibrary
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -126,6 +126,7 @@ fun HomeScreen(
     var fabExpanded by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
     var showTemplateSheet by remember { mutableStateOf(false) }
+    var showOpenFromSheet by remember { mutableStateOf(false) }
     var selectedDocForMenu by remember { mutableStateOf<DocumentEntity?>(null) }
     var docToRename by remember { mutableStateOf<DocumentEntity?>(null) }
     var docToExport by remember { mutableStateOf<DocumentEntity?>(null) }
@@ -157,17 +158,10 @@ fun HomeScreen(
                     modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Description,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                    Spacer(Modifier.width(12.dp))
                     Text(
                         text = "Gravity",
                         style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Medium
                     )
                 }
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -194,7 +188,7 @@ fun HomeScreen(
                 )
                 NavigationDrawerItem(
                     icon = { Icon(Icons.Default.OfflinePin, null) },
-                    label = { Text("Offline (Local ROM)") },
+                    label = { Text("Offline") },
                     selected = section == DrawerSection.OFFLINE,
                     onClick = {
                         viewModel.selectSection(DrawerSection.OFFLINE)
@@ -204,7 +198,7 @@ fun HomeScreen(
                 )
                 NavigationDrawerItem(
                     icon = { Icon(Icons.Default.Delete, null) },
-                    label = { Text("Trash") },
+                    label = { Text("Bin") },
                     selected = section == DrawerSection.TRASH,
                     onClick = {
                         viewModel.selectSection(DrawerSection.TRASH)
@@ -224,14 +218,6 @@ fun HomeScreen(
                         onOpenSettings()
                     },
                     modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-                )
-
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "100% On-Device Storage",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp)
                 )
             }
         }
@@ -255,7 +241,8 @@ fun HomeScreen(
                                         },
                                         icon = { Icon(Icons.Default.Description, null) },
                                         text = { Text("New Word file") },
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                        contentColor = MaterialTheme.colorScheme.onSurface
                                     )
                                 }
                                 ExtendedFloatingActionButton(
@@ -265,23 +252,26 @@ fun HomeScreen(
                                     },
                                     icon = { Icon(Icons.Outlined.DashboardCustomize, null) },
                                     text = { Text("Choose template") },
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
                                 )
                                 ExtendedFloatingActionButton(
                                     onClick = {
                                         fabExpanded = false
                                         viewModel.createNewDocument("GDOC", onOpenDocument)
                                     },
-                                    icon = { Icon(Icons.Default.Description, null) },
+                                    icon = { Icon(Icons.Default.Edit, null) },
                                     text = { Text("New document") },
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer
+                                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    contentColor = MaterialTheme.colorScheme.onSurface
                                 )
                             }
                         }
                         FloatingActionButton(
                             onClick = { fabExpanded = !fabExpanded },
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                            shape = RoundedCornerShape(16.dp),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         ) {
                             Icon(
                                 imageVector = if (fabExpanded) Icons.Default.Close else Icons.Default.Add,
@@ -297,98 +287,81 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(innerPadding)
             ) {
-                // Material 3 Expressive Header: Hamburger outside left, Search Pill, Open Folder, Avatar outside right
-                Row(
+                // Exact Google Docs Android Top Search Pill: [≡  Search Docs  📁  Avatar]
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                        .height(52.dp)
                 ) {
-                    IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                        Icon(Icons.Default.Menu, contentDescription = "Menu")
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(28.dp),
-                        color = MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(start = 4.dp, end = 8.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 12.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            TextField(
-                                value = searchQuery,
-                                onValueChange = viewModel::updateSearchQuery,
-                                placeholder = {
-                                    Text(
-                                        "Search Docs",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                },
-                                singleLine = true,
-                                colors = TextFieldDefaults.colors(
-                                    focusedContainerColor = Color.Transparent,
-                                    unfocusedContainerColor = Color.Transparent,
-                                    focusedIndicatorColor = Color.Transparent,
-                                    unfocusedIndicatorColor = Color.Transparent
-                                ),
-                                modifier = Modifier.weight(1f)
-                            )
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(
-                                    onClick = { viewModel.updateSearchQuery("") },
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(18.dp))
-                                }
-                            } else {
-                                IconButton(
-                                    onClick = {
-                                        importFileLauncher.launch(arrayOf("text/plain", "text/html", "text/markdown"))
-                                    },
-                                    modifier = Modifier.size(34.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.FolderOpen,
-                                        contentDescription = "Open from device",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            Icon(Icons.Default.Menu, contentDescription = "Menu")
+                        }
+                        TextField(
+                            value = searchQuery,
+                            onValueChange = viewModel::updateSearchQuery,
+                            placeholder = {
+                                Text(
+                                    "Search Docs",
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            },
+                            singleLine = true,
+                            colors = TextFieldDefaults.colors(
+                                focusedContainerColor = Color.Transparent,
+                                unfocusedContainerColor = Color.Transparent,
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (searchQuery.isNotEmpty()) {
+                            IconButton(
+                                onClick = { viewModel.updateSearchQuery("") },
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(20.dp))
+                            }
+                        } else {
+                            IconButton(
+                                onClick = { showOpenFromSheet = true },
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.FolderOpen,
+                                    contentDescription = "Open from",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
+                                )
                             }
                         }
-                    }
-
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "App Settings")
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary)
-                            .clickable { onOpenSettings() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "G",
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            fontWeight = FontWeight.Bold
-                        )
+                        Spacer(Modifier.width(4.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primary)
+                                .clickable { onOpenSettings() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "G",
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
                     }
                 }
 
-                // Trash Banner
+                // Bin Banner
                 if (section == DrawerSection.TRASH && documents.isNotEmpty()) {
                     Row(
                         modifier = Modifier
@@ -404,49 +377,12 @@ fun HomeScreen(
                             modifier = Modifier.weight(1f)
                         )
                         TextButton(onClick = { viewModel.emptyTrash() }) {
-                            Text("Empty Trash")
+                            Text("Empty Bin")
                         }
                     }
                 }
 
-                // Quick #Tags Strip (Obsidian-style instant tag filtering)
-                val quickTags = remember(documents) {
-                    val found = Regex("#[A-Za-z][A-Za-z0-9_]{1,20}")
-                        .findAll(documents.joinToString(" ") { it.title + " " + it.previewSnippet })
-                        .map { it.value }
-                        .distinct()
-                        .take(8)
-                        .toList()
-                    found
-                }
-                if (quickTags.isNotEmpty() || searchQuery.startsWith("#")) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState())
-                            .padding(horizontal = 16.dp, vertical = 2.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (searchQuery.startsWith("#")) {
-                            FilterChip(
-                                selected = true,
-                                onClick = { viewModel.updateSearchQuery("") },
-                                label = { Text("Clear ${searchQuery}") }
-                            )
-                        }
-                        quickTags.forEach { tag ->
-                            FilterChip(
-                                selected = searchQuery.equals(tag, ignoreCase = true),
-                                onClick = {
-                                    viewModel.updateSearchQuery(if (searchQuery == tag) "" else tag)
-                                },
-                                label = { Text(tag) }
-                            )
-                        }
-                    }
-                }
-
-                // Sort & Grid/List Toggle Row
+                // Sort & Grid/List Segmented Toggle Row
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -460,12 +396,12 @@ fun HomeScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { showSortMenu = true }
-                                .padding(horizontal = 6.dp, vertical = 6.dp)
+                                .padding(horizontal = 4.dp, vertical = 6.dp)
                         ) {
                             Text(
                                 text = if (section == DrawerSection.RECENT) settings.sortOrder.label else section.title,
                                 style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Medium
                             )
                             Spacer(Modifier.width(4.dp))
                             Icon(Icons.Default.ArrowDownward, contentDescription = "Sort", modifier = Modifier.size(16.dp))
@@ -494,18 +430,18 @@ fun HomeScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(if (!settings.isGridView) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .background(if (!settings.isGridView) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                                     .clickable { if (settings.isGridView) viewModel.toggleGridView() }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Icon(Icons.Default.ViewList, contentDescription = "List view", modifier = Modifier.size(18.dp))
                             }
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(18.dp))
-                                    .background(if (settings.isGridView) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .background(if (settings.isGridView) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
                                     .clickable { if (!settings.isGridView) viewModel.toggleGridView() }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                    .padding(horizontal = 12.dp, vertical = 6.dp)
                             ) {
                                 Icon(Icons.Default.GridView, contentDescription = "Grid view", modifier = Modifier.size(18.dp))
                             }
@@ -530,8 +466,8 @@ fun HomeScreen(
                             Spacer(Modifier.height(12.dp))
                             Text(
                                 text = when (section) {
-                                    DrawerSection.TRASH -> "Trash is empty"
-                                    DrawerSection.STARRED -> "No starred documents yet"
+                                    DrawerSection.TRASH -> "Bin is empty"
+                                    DrawerSection.STARRED -> "No starred documents"
                                     else -> "No documents yet. Tap + to create one."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
@@ -541,8 +477,8 @@ fun HomeScreen(
                     }
                 } else if (settings.isGridView) {
                     LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 155.dp),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        columns = GridCells.Adaptive(minSize = 158.dp),
+                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 92.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
@@ -555,40 +491,39 @@ fun HomeScreen(
                         }
                     }
                 } else {
-                    val grouped = remember(documents) {
-                        val now = System.currentTimeMillis()
-                        val dayMs = 86_400_000L
-                        documents.groupBy { d ->
-                            val diff = now - d.updatedAt
-                            when {
-                                diff < dayMs -> "Today"
-                                diff < 2 * dayMs -> "Yesterday"
-                                diff < 7 * dayMs -> "Earlier this week"
-                                else -> "Older"
-                            }
-                        }
-                    }
-                    LazyColumn(contentPadding = PaddingValues(bottom = 88.dp)) {
-                        grouped.forEach { (groupLabel, groupDocs) ->
-                            item(key = "hdr_$groupLabel") {
-                                Text(
-                                    text = groupLabel,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp)
-                                )
-                            }
-                            items(groupDocs, key = { it.id }) { doc ->
-                                DocumentListRow(
-                                    doc = doc,
-                                    onClick = { if (!doc.isTrashed) onOpenDocument(doc.id) },
-                                    onMoreClick = { selectedDocForMenu = doc }
-                                )
-                            }
+                    LazyColumn(contentPadding = PaddingValues(bottom = 92.dp)) {
+                        items(documents, key = { it.id }) { doc ->
+                            DocumentListRow(
+                                doc = doc,
+                                onClick = { if (!doc.isTrashed) onOpenDocument(doc.id) },
+                                onMoreClick = { selectedDocForMenu = doc }
+                            )
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // Open From Bottom Sheet (exact Google Docs Android 02:06)
+    if (showOpenFromSheet) {
+        ModalBottomSheet(onDismissRequest = { showOpenFromSheet = false }) {
+            Column(modifier = Modifier.padding(bottom = 24.dp)) {
+                Text(
+                    "Open from",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
+                )
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Device storage") },
+                    leadingContent = { Icon(Icons.Default.PhoneAndroid, null) },
+                    modifier = Modifier.clickable {
+                        showOpenFromSheet = false
+                        importFileLauncher.launch(arrayOf("text/plain", "text/html", "text/markdown"))
+                    }
+                )
             }
         }
     }
@@ -643,7 +578,7 @@ fun HomeScreen(
                         }
                     )
                     ListItem(
-                        headlineContent = { Text("Move to folder") },
+                        headlineContent = { Text("Move") },
                         leadingContent = { Icon(Icons.Default.DriveFileMove, null) },
                         modifier = Modifier.clickable {
                             docToMove = doc
@@ -660,7 +595,7 @@ fun HomeScreen(
                         }
                     )
                     ListItem(
-                        headlineContent = { Text("Send a copy / Export") },
+                        headlineContent = { Text("Send a copy") },
                         leadingContent = { Icon(Icons.Default.Share, null) },
                         modifier = Modifier.clickable {
                             docToExport = doc
@@ -669,7 +604,7 @@ fun HomeScreen(
                     )
                     HorizontalDivider()
                     ListItem(
-                        headlineContent = { Text("Move to Trash", color = MaterialTheme.colorScheme.error) },
+                        headlineContent = { Text("Remove", color = MaterialTheme.colorScheme.error) },
                         leadingContent = { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.error) },
                         modifier = Modifier.clickable {
                             viewModel.moveToTrash(doc.id)
@@ -685,7 +620,7 @@ fun HomeScreen(
     docToRename?.let { doc ->
         AlertDialog(
             onDismissRequest = { docToRename = null },
-            title = { Text("Rename document") },
+            title = { Text("Rename") },
             text = {
                 OutlinedTextField(
                     value = renameText,
@@ -706,20 +641,17 @@ fun HomeScreen(
         )
     }
 
-
     docToMove?.let { doc ->
         AlertDialog(
             onDismissRequest = { docToMove = null },
-            title = { Text("Move to folder") },
+            title = { Text("Move") },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = folderDraft,
-                        onValueChange = { folderDraft = it },
-                        singleLine = true,
-                        label = { Text("Folder name (e.g. Study, Work, Personal)") }
-                    )
-                }
+                OutlinedTextField(
+                    value = folderDraft,
+                    onValueChange = { folderDraft = it },
+                    singleLine = true,
+                    label = { Text("Folder name") }
+                )
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -733,11 +665,10 @@ fun HomeScreen(
         )
     }
 
-    // Export Format Picker Dialog
     docToExport?.let { doc ->
         AlertDialog(
             onDismissRequest = { docToExport = null },
-            title = { Text("Export & Send a copy") },
+            title = { Text("Send a copy") },
             text = {
                 Column {
                     ExportFormat.entries.forEach { fmt ->
@@ -752,27 +683,25 @@ fun HomeScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { docToExport = null }) { Text("Close") }
+                TextButton(onClick = { docToExport = null }) { Text("Cancel") }
             }
         )
     }
 
-
-    // Templates Gallery Bottom Sheet
     if (showTemplateSheet) {
         ModalBottomSheet(onDismissRequest = { showTemplateSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 28.dp)) {
                 Text(
                     "Choose template",
                     style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
                 )
                 HorizontalDivider()
                 LazyColumn {
                     items(TemplateLibrary.templates, key = { it.id }) { tpl ->
                         ListItem(
-                            headlineContent = { Text(tpl.name, fontWeight = FontWeight.SemiBold) },
+                            headlineContent = { Text(tpl.name, fontWeight = FontWeight.Medium) },
                             supportingContent = { Text("${tpl.category} • ${tpl.description}") },
                             leadingContent = {
                                 Icon(Icons.Default.Description, null, tint = MaterialTheme.colorScheme.primary)
@@ -789,23 +718,33 @@ fun HomeScreen(
     }
 }
 
+private fun formatGoogleDocsDate(timestamp: Long): String {
+    val nowCal = Calendar.getInstance()
+    val targetCal = Calendar.getInstance().apply { timeInMillis = timestamp }
+    val sameDay = nowCal.get(Calendar.YEAR) == targetCal.get(Calendar.YEAR) &&
+        nowCal.get(Calendar.DAY_OF_YEAR) == targetCal.get(Calendar.DAY_OF_YEAR)
+    return if (sameDay) {
+        SimpleDateFormat("h:mm a", Locale.getDefault()).format(Date(timestamp)).lowercase(Locale.getDefault())
+    } else {
+        SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(timestamp))
+    }
+}
+
 @Composable
 private fun DocumentListRow(
     doc: DocumentEntity,
     onClick: () -> Unit,
     onMoreClick: () -> Unit
 ) {
-    val dateStr = remember(doc.updatedAt) {
-        SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault()).format(Date(doc.updatedAt))
-    }
+    val dateStr = remember(doc.lastOpenedAt) { formatGoogleDocsDate(doc.lastOpenedAt) }
     ListItem(
         modifier = Modifier.clickable(onClick = onClick),
         leadingContent = {
             Icon(
                 imageVector = Icons.Default.Description,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(30.dp)
+                tint = Color(0xFF4285F4),
+                modifier = Modifier.size(28.dp)
             )
         },
         headlineContent = {
@@ -814,7 +753,7 @@ private fun DocumentListRow(
                     text = doc.title,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = FontWeight.Normal,
                     modifier = Modifier.weight(1f, fill = false)
                 )
                 if (doc.isStarred) {
@@ -823,15 +762,15 @@ private fun DocumentListRow(
                         Icons.Default.Star,
                         contentDescription = "Starred",
                         tint = Color(0xFFF4B400),
-                        modifier = Modifier.size(16.dp)
+                        modifier = Modifier.size(15.dp)
                     )
                 }
             }
         },
         supportingContent = {
             Text(
-                text = "${doc.folderName} • $dateStr",
-                style = MaterialTheme.typography.labelMedium,
+                text = "Opened by me $dateStr",
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         },
@@ -843,6 +782,10 @@ private fun DocumentListRow(
     )
 }
 
+/**
+ * Exact Google Docs Android Grid Card (matches screen-20261219-153528.mp4 00:03):
+ * Header row [Icon + Title + ⋮] at TOP, crisp page preview BELOW.
+ */
 @Composable
 private fun DocumentGridCard(
     doc: DocumentEntity,
@@ -856,32 +799,18 @@ private fun DocumentGridCard(
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(92.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-                    .padding(8.dp)
+        Column(modifier = Modifier.padding(start = 10.dp, end = 4.dp, top = 8.dp, bottom = 10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(
-                    text = doc.previewSnippet.ifBlank { "Empty document" },
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 5,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
                     Icons.Default.Description,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = Color(0xFF4285F4),
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(Modifier.width(6.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
                     text = doc.title,
                     style = MaterialTheme.typography.bodyMedium,
@@ -890,8 +819,35 @@ private fun DocumentGridCard(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onMoreClick, modifier = Modifier.size(28.dp)) {
+                IconButton(onClick = onMoreClick, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.MoreVert, contentDescription = "More", modifier = Modifier.size(18.dp))
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 6.dp)
+                    .height(104.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (doc.previewSnippet.isBlank()) MaterialTheme.colorScheme.surface else Color.White)
+                    .padding(10.dp)
+            ) {
+                if (doc.previewSnippet.isBlank()) {
+                    Icon(
+                        Icons.Default.Description,
+                        contentDescription = null,
+                        tint = Color(0xFF4285F4),
+                        modifier = Modifier.size(34.dp).align(Alignment.Center)
+                    )
+                } else {
+                    Text(
+                        text = doc.previewSnippet,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF202124),
+                        maxLines = 6,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
