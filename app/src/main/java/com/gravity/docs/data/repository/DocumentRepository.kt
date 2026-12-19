@@ -281,7 +281,7 @@ class DocumentRepository(
 
     private fun stripHtml(html: String): String {
         return html
-            .replace(Regex("<div class=\"gravity-markups-data\"[\\s\\S]*?</div>", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("<div class=\"gravity-(?:markups|header|footer)-data\"[\\s\\S]*?</div>", RegexOption.IGNORE_CASE), "")
             .replace(Regex("<[^>]*>"), " ")
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
