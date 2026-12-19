@@ -9,20 +9,18 @@
     --canvas-bg: #eef1f5;
     --page-bg: #ffffff;
     --text-color: #1f1f1f;
+    --muted-color: #5f6368;
     --border-color: #dadce0;
     --accent: #1a73e8;
-    --code-bg: #0f172a;
-    --code-fg: #e2e8f0;
-    --callout-bg: #eff6ff;
+    --table-border: #9aa0a6;
   }
   html.dark-canvas, body.dark-canvas {
-    --canvas-bg: #1e1f20;
-    --page-bg: #000000;
+    --canvas-bg: #131314;
+    --page-bg: #1e1f20;
     --text-color: #e3e3e3;
-    --border-color: #444746;
-    --code-bg: #0b101b;
-    --code-fg: #e2e8f0;
-    --callout-bg: #172554;
+    --muted-color: #9aa0a6;
+    --border-color: #3c4043;
+    --table-border: #5f6368;
   }
   * { box-sizing: border-box; }
   html, body {
@@ -39,87 +37,122 @@
   }
   #page-wrapper {
     width: 100%;
-    padding: 14px 10px 88px;
+    min-height: 100%;
+    padding: 0 0 110px;
     display: flex;
     justify-content: center;
   }
-  body.pageless #page-wrapper { padding: 0 0 88px; }
-  #editor {
+  body.print-layout #page-wrapper {
+    padding: 16px 12px 110px;
+  }
+  body.pageless #page-wrapper,
+  body.no-print-layout #page-wrapper {
+    padding: 0 0 110px;
+  }
+  #page-host {
+    position: relative;
     width: 100%;
-    max-width: 780px;
-    min-height: 1020px;
+    max-width: 100%;
+    min-height: 100vh;
     background: var(--page-bg);
+  }
+  body.print-layout:not(.pageless) #page-host {
+    max-width: var(--paper-width, 780px);
+    min-height: var(--paper-height, 1020px);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.14);
+    border: 1px solid var(--border-color);
+    border-radius: 2px;
+  }
+  body.pageless #page-host,
+  body.no-print-layout #page-host {
+    max-width: 100% !important;
+    min-height: 100vh !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+  }
+  #editor {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    min-height: 100%;
+    background: transparent;
     color: var(--text-color);
-    padding: 28px 22px 60px;
+    padding: 20px 22px 84px;
     outline: none;
-    box-shadow: 0 1px 4px rgba(0,0,0,0.12);
-    border-radius: 3px;
     word-wrap: break-word;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+    caret-color: var(--accent);
   }
-  body.pageless #editor { max-width: 100% !important; min-height: 100vh !important; box-shadow: none; border: none !important; border-radius: 0; padding: 20px 24px 80px; }
-  body.landscape #editor { max-width: 1056px; }
-  body.no-print-layout #page-wrapper { padding: 0 0 88px; }
-  body.no-print-layout #editor { max-width: 100% !important; min-height: 100vh !important; box-shadow: none; border: none !important; border-radius: 0; padding: 20px 24px 80px; }
-  body.print-layout #page-wrapper { padding: 18px 16px 88px; }
-  body.print-layout #editor { padding: 40px 38px 72px; border: 1px solid var(--border-color); }
-  /* Multi-Column support */
+  body.print-layout:not(.pageless) #editor {
+    padding: 40px 38px 84px;
+  }
   #editor.cols-2 { column-count: 2; column-gap: 28px; }
   #editor.cols-3 { column-count: 3; column-gap: 24px; }
   #editor.col-rule { column-rule: 1px solid var(--border-color); }
-  /* Freehand Markups Canvas + Left Floating Toolbar (exact Google Docs 1000010020.jpg) */
-  #gravity-markup-canvas {
-    position: fixed; inset: 0; z-index: 45; pointer-events: none;
-  }
-  #gravity-markup-canvas.drawing { pointer-events: auto; touch-action: none; }
-  #gravity-markup-bar {
-    position: fixed; left: 12px; top: 50%; transform: translateY(-50%);
-    z-index: 95; display: none; flex-direction: column; align-items: center; gap: 6px;
-    background: #1e1f20; padding: 10px 7px; border-radius: 28px;
-    border: 1px solid #3c4043;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.55);
-    max-height: 88vh; overflow-y: auto;
-  }
-  .gm-btn {
-    width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-    color: #e3e3e3; font-family: Arial, sans-serif; font-size: 15px; font-weight: 700; cursor: pointer; user-select: none;
-    flex-shrink: 0;
-  }
-  .gm-btn.active { background: #1a73e8; color: #ffffff; }
-  .gm-sep { width: 22px; height: 1px; background: #3c4043; margin: 2px 0; flex-shrink: 0; }
-  .gm-colors { display: flex; flex-direction: column; gap: 6px; padding: 2px 0; }
-  .gm-swatch {
-    width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
-    border: 2px solid transparent; box-sizing: border-box; flex-shrink: 0;
-  }
-  .gm-swatch.active { border-color: #ffffff; transform: scale(1.15); }
 
-  #editor h1.doc-title { font-size: 24pt; font-weight: 400; margin: 0 0 8px; }
-  #editor p.doc-subtitle { font-size: 14pt; color: #5f6368; margin: 0 0 14px; }
-  #editor h1 { font-size: 20pt; font-weight: 600; margin: 16px 0 8px; }
-  #editor h2 { font-size: 16pt; font-weight: 600; margin: 14px 0 6px; }
-  #editor h3 { font-size: 13.5pt; font-weight: 600; margin: 12px 0 4px; }
-  #editor h4 { font-size: 12pt; font-weight: 600; margin: 10px 0 4px; }
-  #editor h5 { font-size: 11pt; font-weight: 600; margin: 8px 0 4px; }
-  #editor h6 { font-size: 10pt; font-weight: 600; color: #5f6368; margin: 8px 0 4px; }
+  /* Typography */
+  #editor h1.doc-title { font-size: 26pt; font-weight: 400; margin: 0 0 8px; line-height: 1.2; }
+  #editor p.doc-subtitle { font-size: 15pt; color: var(--muted-color); margin: 0 0 14px; line-height: 1.3; }
+  #editor h1 { font-size: 20pt; font-weight: 400; margin: 18px 0 6px; line-height: 1.25; }
+  #editor h2 { font-size: 16pt; font-weight: 400; margin: 16px 0 6px; line-height: 1.3; }
+  #editor h3 { font-size: 14pt; font-weight: 400; color: var(--muted-color); margin: 14px 0 4px; }
+  #editor h4 { font-size: 12pt; font-weight: 500; color: var(--muted-color); margin: 12px 0 4px; }
+  #editor h5 { font-size: 11pt; font-weight: 500; color: var(--muted-color); margin: 10px 0 4px; }
+  #editor h6 { font-size: 11pt; font-weight: 400; font-style: italic; color: var(--muted-color); margin: 10px 0 4px; }
   #editor p, #editor div, #editor span, #editor li { max-width: 100%; overflow-wrap: anywhere; }
   #editor p { margin: 0 0 8px; }
   #editor a { color: #1a73e8; text-decoration: underline; }
-  #editor hr { border: none; border-top: 1.5px solid #9aa0a6; margin: 18px 0; }
-  #editor table { border-collapse: collapse; width: 100%; margin: 12px 0; table-layout: fixed; }
-  #editor td, #editor th { border: 1px solid #9aa0a6; padding: 7px 9px; vertical-align: top; min-width: 48px; }
-  #editor th { background: rgba(26, 115, 232, 0.08); font-weight: 600; text-align: left; }
-  #editor img { max-width: 100%; height: auto; display: inline-block; margin: 6px 0; cursor: pointer; }
-  #editor img.gravity-img-selected { outline: 2.5px solid #1a73e8; outline-offset: 2px; }
+  html.dark-canvas #editor a { color: #8ab4f8; }
+  #editor hr {
+    border: none;
+    border-top: 1px solid var(--table-border);
+    margin: 16px 0;
+  }
+  #editor table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 12px 0;
+    table-layout: fixed;
+  }
+  #editor td, #editor th {
+    border: 1px solid var(--table-border);
+    padding: 6px 8px;
+    vertical-align: top;
+    min-width: 44px;
+    word-break: break-word;
+  }
+  #editor th {
+    background: rgba(26, 115, 232, 0.08);
+    font-weight: 600;
+    text-align: left;
+  }
+  #editor img {
+    max-width: 100%;
+    height: auto;
+    display: inline-block;
+    margin: 6px 0;
+    cursor: pointer;
+  }
+  #editor img.gravity-img-selected {
+    outline: 2.5px solid #1a73e8;
+    outline-offset: 2px;
+  }
   #editor ul.gravity-checklist { list-style: none; padding-left: 4px; }
   #editor ul.gravity-checklist li { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
-  #editor ul.gravity-checklist input[type="checkbox"] { margin-top: 4px; width: 16px; height: 16px; accent-color: #1a73e8; }
+  #editor ul.gravity-checklist input[type="checkbox"] {
+    margin-top: 4px;
+    width: 16px;
+    height: 16px;
+    accent-color: #1a73e8;
+    flex-shrink: 0;
+  }
   .gravity-page-break {
     page-break-before: always;
     break-before: page;
-    height: 22px;
-    margin: 28px -38px;
+    height: 18px;
+    margin: 24px -22px;
     background: var(--canvas-bg);
     border-top: 1px solid var(--border-color);
     border-bottom: 1px solid var(--border-color);
@@ -127,1466 +160,1874 @@
     color: transparent;
     user-select: none;
   }
-  .gravity-chip { display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 10pt; font-weight: 600; color: #ffffff; margin: 0 2px; }
+  body.print-layout:not(.pageless) .gravity-page-break {
+    margin: 24px -38px;
+  }
+  .gravity-chip {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 12px;
+    font-size: 10pt;
+    font-weight: 600;
+    color: #ffffff;
+    margin: 0 2px;
+  }
   .gravity-footnote-ref { color: #1a73e8; font-size: 8.5pt; vertical-align: super; font-weight: 600; }
-  .gravity-footnotes { margin-top: 28px; padding-top: 10px; border-top: 1px solid #9aa0a6; font-size: 10pt; color: var(--text-color); opacity: 0.88; }
-  .gravity-page-num { text-align: right; font-size: 10pt; color: var(--text-color); opacity: 0.78; padding: 4px 0; user-select: none; }
-  mark.gravity-find { background: #fde047; color: #000000; }
-  mark.gravity-find.active { background: #fb923c; color: #000000; }
-
-  /* --- GRAVITY FEATURE 1: TEXTBOOK LATEX RENDERING CSS --- */
-  .gravity-math {
-    font-family: "Times New Roman", Georgia, Cambria, serif;
-    font-size: 1.08em;
-    line-height: 1.3;
-    cursor: pointer;
-    border-radius: 4px;
-    padding: 1px 3px;
+  .gravity-footnotes {
+    margin-top: 28px;
+    padding-top: 10px;
+    border-top: 1px solid var(--table-border);
+    font-size: 10pt;
+    color: var(--text-color);
+    opacity: 0.88;
   }
-  .gravity-math:hover { background: rgba(26, 115, 232, 0.1); }
-  .gravity-math-display {
-    display: block;
-    text-align: center;
-    margin: 14px auto;
-    padding: 8px 10px;
-    overflow-x: auto;
+  .gravity-page-num {
+    text-align: right;
+    font-size: 10pt;
+    color: var(--muted-color);
+    padding: 4px 0;
+    user-select: none;
   }
-  .gravity-math-inline { display: inline-block; vertical-align: middle; }
-  .glx-frac {
-    display: inline-flex;
-    flex-direction: column;
-    align-items: center;
-    vertical-align: middle;
-    margin: 0 3px;
-    font-size: 0.92em;
-  }
-  .glx-num { border-bottom: 1.2px solid currentColor; padding: 0 4px 1px; line-height: 1.15; }
-  .glx-den { padding: 1px 4px 0; line-height: 1.15; }
-  .glx-sqrt { display: inline-flex; align-items: baseline; vertical-align: middle; margin: 0 2px; }
-  .glx-root-idx { font-size: 0.65em; margin-right: -3px; }
-  .glx-rad { font-size: 1.25em; line-height: 1; font-weight: 400; }
-  .glx-radicand { border-top: 1.2px solid currentColor; padding: 1px 3px 0; }
-  .glx-bigop { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 4px; line-height: 1; }
-  .glx-op-sym { font-size: 1.45em; line-height: 1; }
-  .glx-op-word { font-family: Georgia, serif; font-size: 1em; font-style: normal; }
-  .glx-op-sup, .glx-op-sub { font-size: 0.68em; line-height: 1.1; }
-  .glx-subsup { display: inline-flex; flex-direction: column; vertical-align: middle; font-size: 0.72em; line-height: 1; margin-left: 1px; }
-  .glx-sup, .glx-sub { font-size: 0.74em; }
-  .glx-roman, .glx-fn, .glx-chem { font-style: normal; font-family: Arial, Roboto, sans-serif; }
-  .glx-fn { margin: 0 2px; }
-  .glx-state { font-size: 0.8em; opacity: 0.85; }
-  .glx-accent { display: inline-flex; flex-direction: column; align-items: center; line-height: 0.95; vertical-align: middle; }
-  .glx-acc-mark { font-size: 0.72em; margin-bottom: -3px; }
-  .glx-arrow { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; margin: 0 5px; line-height: 1; }
-  .glx-ar-top, .glx-ar-bot { font-size: 0.68em; }
-  .glx-ar-sym { font-size: 1.15em; }
-  .glx-matrix-wrap { display: inline-flex; align-items: center; vertical-align: middle; margin: 0 3px; }
-  .glx-delim { font-size: 2.1em; font-weight: 200; line-height: 1; padding: 0 2px; }
-  table.glx-matrix { display: inline-table; width: auto !important; margin: 0 !important; border: none !important; }
-  table.glx-matrix td { border: none !important; padding: 2px 7px !important; text-align: center; min-width: auto !important; }
-  .glx-binom { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.15; padding: 0 2px; }
-
-  /* --- GRAVITY FEATURE 2: AUTO-FORMAT CODE, CALLOUT & QUOTE CSS --- */
-  .gravity-code-wrap { margin: 12px 0; border-radius: 8px; overflow: hidden; border: 1px solid #334155; }
-  .gravity-code-head { display: flex; align-items: center; justify-content: space-between; background: #1e293b; padding: 5px 12px; }
-  .gravity-code-lang { color: #93c5fd; font-family: monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; }
-  .gravity-code-diag-btn { background: #1a73e8; color: #ffffff; font-family: Arial, sans-serif; font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 12px; cursor: pointer; user-select: none; }
-  .gravity-code-diag-btn:active { opacity: 0.8; }
-  #editor[contenteditable="false"] .gravity-code-diag-btn { display: none !important; }
-  pre.gravity-code { margin: 0; padding: 12px 14px; background: var(--code-bg); color: var(--code-fg); font-family: "Courier New", monospace; font-size: 10pt; line-height: 1.48; overflow-x: auto; white-space: pre; }
-  .gc-kw { color: #93c5fd; font-weight: 600; }
-  .gc-str { color: #86efac; }
-  .gc-com { color: #94a3b8; font-style: italic; }
-  .gc-num { color: #fcd34d; }
-  code.gravity-inline-code { background: rgba(148, 163, 184, 0.22); padding: 1px 5px; border-radius: 4px; font-family: "Courier New", monospace; font-size: 0.92em; }
-  .gravity-callout { margin: 10px 0; padding: 10px 14px; border-left: 4px solid #1a73e8; background: var(--callout-bg); border-radius: 0 6px 6px 0; }
-  blockquote.gravity-quote { margin: 10px 0; padding: 6px 14px; border-left: 3px solid #9aa0a6; color: #5f6368; font-style: italic; }
-  .cm-svg-op { display: inline-block; line-height: 0; }
-  .glx-multiline { display: inline-block; text-align: left; line-height: 1.65; }
-  .gravity-formula-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 12px 0; padding: 8px 12px; background: rgba(26, 115, 232, 0.05); border-radius: 8px; border: 1px solid rgba(26, 115, 232, 0.16); }
-  .gravity-formula-main { flex: 1; text-align: center; overflow-x: auto; }
-  .gravity-formula-main .gravity-math-display { margin: 0 auto; padding: 2px 4px; }
-  .gravity-eq-num { font-family: Georgia, serif; font-size: 10pt; opacity: 0.72; white-space: nowrap; user-select: none; }
-  .gravity-unit-banner { margin: 16px 0 12px; padding: 12px 16px; border-radius: 10px; background: linear-gradient(135deg, rgba(26,115,232,0.12), rgba(16,185,129,0.1)); border-left: 4px solid #1a73e8; }
-  .gravity-unit-title { font-size: 14pt; font-weight: 700; color: #1a73e8; }
-  .gravity-unit-syl { margin: 6px 0 0; padding-left: 18px; font-size: 10pt; opacity: 0.9; }
-  .gravity-mcq-card, .gravity-example-box, .gravity-theorem-box, .gravity-exam-callout, .gravity-reg-card { margin: 12px 0; padding: 11px 14px; border-radius: 8px; border: 1px solid var(--border-color); }
-  .gravity-mcq-card { background: rgba(59, 130, 246, 0.06); border-left: 4px solid #2563eb; }
-  .gravity-mcq-q { font-weight: 600; margin-bottom: 6px; }
-  .gravity-mcq-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 4px 12px; margin: 4px 0; }
-  .gravity-mcq-opt { font-size: 10.5pt; padding: 2px 0; }
-  .gravity-mcq-ans { margin-top: 6px; padding-top: 5px; border-top: 1px dashed var(--border-color); color: #15803d; font-size: 10.5pt; }
-  .gravity-example-box { background: rgba(16, 185, 129, 0.07); border-left: 4px solid #059669; }
-  .gravity-theorem-box { background: rgba(139, 92, 246, 0.07); border-left: 4px solid #7c3aed; }
-  .gravity-exam-callout { background: rgba(245, 158, 11, 0.09); border-left: 4px solid #d97706; }
-  .gravity-box-title { font-weight: 700; margin-bottom: 6px; }
-  .gravity-reg-card { background: rgba(15, 23, 42, 0.04); }
-  .gravity-reg-head { font-weight: 700; font-size: 10.5pt; margin-bottom: 8px; color: #1a73e8; }
-  .gravity-reg-grid { display: flex; flex-wrap: wrap; gap: 4px; }
-  .gravity-reg-bit { flex: 1 1 56px; border: 1px solid var(--border-color); border-radius: 6px; text-align: center; padding: 4px 6px; background: var(--page-bg); }
-  .gravity-reg-idx { display: block; font-size: 8.5pt; opacity: 0.65; }
-  .gravity-reg-val { display: block; font-weight: 700; font-size: 10pt; font-family: monospace; }
-
-
-  /* --- GRAVITY FEATURE 3: OFFLINE CODE-TO-DIAGRAM CSS --- */
-  .gravity-diagram-card {
-    margin: 14px 0;
-    padding: 12px;
-    border: 1px solid var(--border-color);
-    border-radius: 10px;
-    background: #ffffff;
-    overflow-x: auto;
-  }
-  .gravity-diagram-head {
-    font-family: Arial, sans-serif;
-    font-size: 11px;
-    font-weight: 700;
-    color: #1a73e8;
-    margin-bottom: 10px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-  .gravity-mermaid-code {
-    margin-top: 10px;
-    padding-top: 8px;
-    border-top: 1px solid #e2e8f0;
-    font-size: 11px;
-    color: #334155;
-  }
-  .gravity-mermaid-code pre {
-    background: #0f172a;
-    color: #e2e8f0;
-    padding: 8px 10px;
-    border-radius: 6px;
-    overflow-x: auto;
-    font-family: monospace;
-    font-size: 11px;
-  }
-
-  .gravity-rendered-design {
-    margin: 10px 0;
-    overflow-x: auto;
-  }
-
-
-
-  /* Exact Google Docs Grey Row/Column Selector Bars & Blue Selection Highlight */
-  .gt-bar-strip {
-    position: fixed;
-    pointer-events: auto;
-    display: flex;
-    gap: 2px;
-    z-index: 52;
-  }
-  .gt-bar-strip.col-strip { flex-direction: row; height: 12px; }
-  .gt-bar-strip.row-strip { flex-direction: column; width: 12px; }
-  .gt-sel-seg {
-    background: #5f6368;
+  .gravity-suggest-ins {
+    color: #0d9488;
+    text-decoration: underline;
+    background: rgba(13, 148, 136, 0.12);
     border-radius: 2px;
-    cursor: pointer;
-    position: relative;
+    padding: 0 1px;
   }
-  .gt-sel-seg.active { background: #e3e3e3; }
-  .gt-resize-grip {
-    position: absolute;
-    background: transparent;
-    z-index: 55;
-  }
-  .col-strip .gt-resize-grip { right: -4px; top: 0; width: 8px; height: 100%; cursor: col-resize; }
-  .row-strip .gt-resize-grip { bottom: -4px; left: 0; height: 8px; width: 100%; cursor: row-resize; }
-  td.gt-selected-cell, th.gt-selected-cell {
-    background: rgba(26, 115, 232, 0.22) !important;
-    outline: 1.5px solid #4a86e8;
-  }
+  mark.gravity-find { background: #fde047; color: #000000; border-radius: 2px; }
+  mark.gravity-find.active { background: #fb923c; color: #000000; }
+  .gravity-markups-data { display: none !important; }
 
-  /* --- EXACT GOOGLE DOCS ON-CANVAS TABLE HANDLES (OUTSIDE #editor -> ZERO SAVED CLUTTER) --- */
-  #gravity-table-overlay {
-    position: fixed;
-    inset: 0;
+  /* Document-anchored SVG Markups layer (scrolls with document) */
+  #gravity-markup-svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 12;
     pointer-events: none;
-    z-index: 50;
+    overflow: visible;
+  }
+  #gravity-markup-svg.drawing {
+    pointer-events: auto;
+    touch-action: none;
+    cursor: crosshair;
+  }
+  #gravity-markup-svg.hidden-markups {
     display: none;
   }
-  .gt-handle-btn {
+  #gravity-markup-svg path.gm-stroke {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    pointer-events: stroke;
+  }
+  #gravity-markup-svg.drawing path.gm-stroke {
+    pointer-events: none;
+  }
+  #gravity-markup-svg.erasing path.gm-stroke {
+    pointer-events: stroke;
+  }
+
+  /* Selected markup bounding box + Google Docs floating pill [ Delete | Hide all markup ] */
+  #gravity-markup-select-box {
+    position: absolute;
+    z-index: 25;
+    display: none;
+    border: 1.5px solid #1a73e8;
+    border-radius: 3px;
+    pointer-events: none;
+  }
+  #gravity-markup-popover {
+    position: absolute;
+    z-index: 30;
+    display: none;
+    align-items: center;
+    background: #2b2d30;
+    color: #ffffff;
+    border-radius: 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+    overflow: hidden;
+    font-family: Roboto, Arial, sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .gm-pop-btn {
+    padding: 8px 14px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .gm-pop-btn:active { background: rgba(255, 255, 255, 0.12); }
+  .gm-pop-div { width: 1px; height: 18px; background: rgba(255, 255, 255, 0.22); }
+
+  /* Google Docs Android bottom centered dark pill Markup toolbar */
+  #gravity-markup-dock {
     position: fixed;
+    left: 50%;
+    bottom: 20px;
+    transform: translateX(-50%);
+    z-index: 95;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    user-select: none;
+  }
+  #gravity-markup-subtray {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+    background: #28292c;
+    border: 1px solid #3c4043;
+    border-radius: 20px;
+    padding: 12px 14px;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.48);
+  }
+  .gm-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+  }
+  .gm-swatch {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    cursor: pointer;
+    border: 2px solid transparent;
+    transition: transform 0.12s ease;
+  }
+  .gm-swatch.active {
+    border-color: #ffffff;
+    transform: scale(1.16);
+  }
+  .gm-size-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    background: transparent;
+  }
+  .gm-size-btn.active {
+    background: rgba(138, 180, 248, 0.24);
+  }
+  .gm-size-dot {
+    border-radius: 50%;
+    background: #e3e3e3;
+  }
+  #gravity-markup-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #202124;
+    border: 1px solid #3c4043;
+    border-radius: 28px;
+    padding: 6px 10px;
+    box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+  }
+  .gm-tool-btn {
+    position: relative;
+    width: 42px;
+    height: 42px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: #e3e3e3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+  }
+  .gm-tool-btn.active {
+    background: rgba(138, 180, 248, 0.2);
+  }
+  .gm-tool-underline {
+    width: 18px;
+    height: 3px;
+    border-radius: 2px;
+    margin-top: 2px;
+  }
+  .gm-pill-sep {
+    width: 1px;
+    height: 22px;
+    background: #3c4043;
+    margin: 0 2px;
+  }
+
+  /* Table floating overlay (Google Docs Android style) */
+  #table-overlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 20;
+    display: none;
+  }
+  .to-col-bar, .to-row-bar {
+    position: absolute;
+    background: rgba(26, 115, 232, 0.14);
+    border: 1px solid rgba(26, 115, 232, 0.55);
     pointer-events: auto;
-    width: 26px;
-    height: 26px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+  }
+  .to-col-bar.active, .to-row-bar.active {
+    background: rgba(26, 115, 232, 0.3);
+    border-color: #1a73e8;
+  }
+  .to-resize-col {
+    position: absolute;
+    width: 14px;
+    height: 24px;
+    margin-left: -7px;
+    cursor: col-resize;
+    pointer-events: auto;
+    touch-action: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .to-resize-col::after {
+    content: "";
+    width: 3px;
+    height: 14px;
+    border-radius: 2px;
+    background: #1a73e8;
+  }
+  .to-add-btn {
+    position: absolute;
+    width: 24px;
+    height: 24px;
     border-radius: 50%;
     background: #1a73e8;
     color: #ffffff;
-    font-family: Arial, sans-serif;
     font-size: 16px;
     font-weight: 700;
-    line-height: 26px;
+    line-height: 24px;
     text-align: center;
-    box-shadow: 0 2px 6px rgba(0,0,0,0.28);
-    cursor: pointer;
-    user-select: none;
-  }
-  .gt-mini-bar {
-    position: fixed;
     pointer-events: auto;
-    display: flex;
-    gap: 4px;
-    background: #0f172a;
-    color: #ffffff;
-    padding: 4px 6px;
-    border-radius: 16px;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.3);
-    font-family: Arial, sans-serif;
-    font-size: 11px;
-    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
     user-select: none;
   }
-  .gt-mini-bar span {
-    padding: 3px 7px;
-    border-radius: 10px;
-    cursor: pointer;
-    white-space: nowrap;
-  }
-  .gt-mini-bar span:active { background: #1a73e8; }
-  .gt-mini-bar span.gt-del { color: #fca5a5; }
 
-
-  /* --- IMAGE ON-CANVAS HANDLES, SUGGESTION CARD & FAST-SCROLL HEADING PILL --- */
-  #gravity-img-overlay, #gravity-sug-card, #gravity-fast-pill {
-    position: fixed;
-    z-index: 60;
-    display: none;
-    user-select: none;
-  }
-  .gi-bar {
-    display: flex;
-    gap: 5px;
-    background: #0f172a;
-    color: #ffffff;
-    padding: 5px 8px;
-    border-radius: 18px;
-    box-shadow: 0 3px 10px rgba(0,0,0,0.3);
-    font-family: Arial, sans-serif;
-    font-size: 11px;
-    font-weight: 600;
-  }
-  .gi-bar span { padding: 3px 8px; border-radius: 10px; cursor: pointer; }
-  .gi-bar span:active { background: #1a73e8; }
-  .gi-bar span.gi-del { color: #fca5a5; }
-  #gravity-sug-card {
-    bottom: 62px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: #ffffff;
-    color: #0f172a;
-    border: 1.5px solid #1a73e8;
-    border-radius: 14px;
-    padding: 10px 14px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.22);
-    font-family: Arial, sans-serif;
-    font-size: 13px;
-    align-items: center;
-    gap: 10px;
-  }
-  .gs-btn { padding: 5px 12px; border-radius: 10px; font-weight: 700; cursor: pointer; font-size: 12px; }
-  .gs-acc { background: #1a73e8; color: #ffffff; }
-  .gs-rej { background: #fee2e2; color: #b91c1c; }
-  #gravity-fast-pill {
-    right: 10px;
-    top: 50%;
-    transform: translateY(-50%);
-    background: rgba(15, 23, 42, 0.88);
-    color: #ffffff;
-    padding: 6px 12px;
-    border-radius: 16px;
-    font-family: Arial, sans-serif;
-    font-size: 11.5px;
-    font-weight: 600;
-    max-width: 180px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    pointer-events: none;
-  }
-  ins.gravity-sug {
-    background: rgba(26, 115, 232, 0.14);
-    color: #114b9c;
-    text-decoration: underline;
-    border-radius: 3px;
-    padding: 0 2px;
-    cursor: pointer;
-  }
-
-
-  a.gravity-wikilink {
-    display: inline-block;
-    background: rgba(26, 115, 232, 0.12);
-    color: #114b9c !important;
-    text-decoration: none !important;
-    font-weight: 600;
-    padding: 1px 7px;
-    border-radius: 6px;
-    border: 1px solid rgba(26, 115, 232, 0.28);
-  }
-
+  /* Print / Export PDF override: always clean white paper & dark ink */
   @media print {
-    body, #page-wrapper { background: #ffffff !important; padding: 0 !important; }
-    #editor { box-shadow: none !important; border: none !important; max-width: 100% !important; }
-    .gravity-page-break { border: none; color: transparent; height: 0; margin: 0; }
-    .gravity-code-diag-btn { display: none !important; }
+    html, body, html.dark-canvas, body.dark-canvas {
+      --canvas-bg: #ffffff !important;
+      --page-bg: #ffffff !important;
+      --text-color: #000000 !important;
+      --muted-color: #444444 !important;
+      --border-color: #cccccc !important;
+      --table-border: #666666 !important;
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+    #page-wrapper { padding: 0 !important; }
+    #page-host {
+      box-shadow: none !important;
+      border: none !important;
+      max-width: 100% !important;
+      min-height: auto !important;
+      background: #ffffff !important;
+    }
+    #editor {
+      padding: 0 !important;
+      color: #000000 !important;
+    }
+    #gravity-markup-dock,
+    #gravity-markup-select-box,
+    #gravity-markup-popover,
+    #table-overlay {
+      display: none !important;
+    }
+    mark.gravity-find {
+      background: transparent !important;
+      color: inherit !important;
+    }
+    .gravity-page-break {
+      height: 0 !important;
+      margin: 0 !important;
+      border: none !important;
+      background: transparent !important;
+    }
   }
 </style>
-<script src="gravity-latex.js"></script>
-<script src="gravity-autoformat.js"></script>
-<script src="gravity-diagram.js"></script>
 </head>
-<body>
-  <div id="page-wrapper">
-    <div id="editor" contenteditable="false" spellcheck="true"><p><br></p></div>
-  </div>
-  <div id="gravity-img-overlay"><div class="gi-bar"><span id="gi-smaller">-10%</span><span id="gi-larger">+10%</span><span id="gi-rot">↻ 90°</span><span id="gi-del" class="gi-del">Delete</span></div></div>
-  <div id="gravity-sug-card"><span>Suggestion</span><span id="gs-acc" class="gs-btn gs-acc">Accept ✓</span><span id="gs-rej" class="gs-btn gs-rej">Reject ✗</span></div>
-  <div id="gravity-fast-pill"></div>
-  <div id="gravity-table-overlay">
-    <div id="gt-col-bars" class="gt-bar-strip col-strip"></div>
-    <div id="gt-row-bars" class="gt-bar-strip row-strip"></div>
-    <div id="gt-add-row" class="gt-handle-btn" title="Add row">+</div>
-    <div id="gt-add-col" class="gt-handle-btn" title="Add column">+</div>
-    <div id="gt-mini-bar" class="gt-mini-bar">
-      <span id="gt-cut">Cut</span>
-      <span id="gt-copy">Copy</span>
-      <span id="gt-paste">Paste</span>
-      <span id="gt-sel-all">Select all</span>
-      <span id="gt-merge-r">Merge cells</span>
-      <span id="gt-del-row" class="gt-del">Delete row</span>
-      <span id="gt-del-col" class="gt-del">Delete col</span>
-      <span id="gt-del-tbl" class="gt-del">Delete table</span>
+<body class="no-print-layout">
+<div id="page-wrapper">
+  <div id="page-host">
+    <div id="editor" contenteditable="false" spellcheck="true"></div>
+    <svg id="gravity-markup-svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="gravity-markup-select-box"></div>
+    <div id="gravity-markup-popover">
+      <div class="gm-pop-btn" id="gm-pop-delete">Delete</div>
+      <div class="gm-pop-div"></div>
+      <div class="gm-pop-btn" id="gm-pop-hide">Hide all markup</div>
     </div>
+    <div id="table-overlay"></div>
   </div>
-  <canvas id="gravity-markup-canvas"></canvas>
-  <div id="gravity-markup-bar" role="toolbar" aria-label="Markups drawing tools">
-    <div id="gm-pen" class="gm-btn active" title="Pen">&#9998;</div>
-    <div id="gm-hi" class="gm-btn" title="Highlighter">&#128397;</div>
-    <div id="gm-era" class="gm-btn" title="Eraser">&#9003;</div>
-    <div class="gm-sep"></div>
-    <div class="gm-colors">
-      <div class="gm-swatch active" data-color="#ef4444" style="background:#ef4444;" title="Red"></div>
-      <div class="gm-swatch" data-color="#3b82f6" style="background:#3b82f6;" title="Blue"></div>
-      <div class="gm-swatch" data-color="#22c55e" style="background:#22c55e;" title="Green"></div>
-      <div class="gm-swatch" data-color="#facc15" style="background:#facc15;" title="Yellow"></div>
-      <div class="gm-swatch" data-color="#ffffff" style="background:#ffffff;border-color:#5f6368;" title="White"></div>
-    </div>
-    <div class="gm-sep"></div>
-    <div id="gm-undo" class="gm-btn" title="Undo stroke">&#8630;</div>
-    <div id="gm-eye" class="gm-btn" title="Show/Hide markups">&#128065;</div>
-    <div id="gm-clr" class="gm-btn" title="Clear all">&#128465;</div>
-    <div id="gm-stamp" class="gm-btn" title="Insert drawing into document" style="color:#6ce0a0;">&#10003;</div>
-    <div id="gm-close" class="gm-btn" title="Close Markups" style="color:#f87171;">&#10005;</div>
+</div>
+
+<!-- Google Docs Android bottom centered Markups toolbar -->
+<div id="gravity-markup-dock">
+  <div id="gravity-markup-subtray">
+    <div class="gm-row" id="gm-color-row"></div>
+    <div class="gm-row" id="gm-size-row"></div>
   </div>
+  <div id="gravity-markup-pill">
+    <button class="gm-tool-btn active" id="gm-btn-pen" title="Pen" aria-label="Pen">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/>
+      </svg>
+      <span class="gm-tool-underline" id="gm-pen-bar" style="background:#1a73e8"></span>
+    </button>
+    <button class="gm-tool-btn" id="gm-btn-hl" title="Highlighter" aria-label="Highlighter">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M6 14l3 3v5h6v-5l3-3V9H6v5zm5-12h2v3h-2V2zM3.5 5.88l1.41-1.41 2.12 2.12L5.62 8 3.5 5.88zm13.46.71l2.12-2.12 1.41 1.41L18.38 8l-1.42-1.41z"/>
+      </svg>
+      <span class="gm-tool-underline" id="gm-hl-bar" style="background:#fbbc04"></span>
+    </button>
+    <button class="gm-tool-btn" id="gm-btn-eraser" title="Eraser" aria-label="Eraser">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M16.24 3.56l4.95 4.94c.78.79.78 2.05 0 2.84L12 20.53a4.008 4.008 0 0 1-5.66 0L2.81 17c-.78-.79-.78-2.05 0-2.84l10.6-10.6c.79-.78 2.05-.78 2.83 0zM4.22 15.58l3.54 3.53c.78.79 2.04.79 2.83 0l3.53-3.53-4.95-4.95-4.95 4.95z"/>
+      </svg>
+    </button>
+    <div class="gm-pill-sep"></div>
+    <button class="gm-tool-btn" id="gm-btn-eye" title="Hide or show markups" aria-label="Toggle visibility">
+      <svg id="gm-eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
+      </svg>
+    </button>
+    <button class="gm-tool-btn" id="gm-btn-close" title="Close markups" aria-label="Close">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/>
+      </svg>
+    </button>
+  </div>
+</div>
 
 <script>
 (function() {
+  'use strict';
+
   const editor = document.getElementById('editor');
+  const pageHost = document.getElementById('page-host');
+  const markupSvg = document.getElementById('gravity-markup-svg');
+  const selectBox = document.getElementById('gravity-markup-select-box');
+  const markupPopover = document.getElementById('gravity-markup-popover');
+  const markupDock = document.getElementById('gravity-markup-dock');
+  const markupSubtray = document.getElementById('gravity-markup-subtray');
+  const gmColorRow = document.getElementById('gm-color-row');
+  const gmSizeRow = document.getElementById('gm-size-row');
+  const tableOverlay = document.getElementById('table-overlay');
+
+  let currentTabId = '';
+  let suppressSave = false;
   let saveTimer = null;
-  let suggestingMode = false;
-  let selectedImg = null;
-  let findMarks = [];
-  let findIdx = -1;
-  let footnoteCounter = 0;
+  let isDirty = false;
+  let isEditable = false;
+  let isSuggesting = false;
+  let isDarkCanvas = false;
+  let currentPageColor = '#ffffff';
+  let activeImage = null;
+  let activeTableCell = null;
   let savedRange = null;
 
-  function saveCurrentSelection() {
+  // Find state
+  let findMatches = [];
+  let findIndex = -1;
+
+  // Markups state (document-anchored SVG strokes)
+  const PEN_COLORS = ['#1a73e8', '#202124', '#ea4335', '#34a853', '#fbbc04', '#a142f4', '#ffffff'];
+  const HL_COLORS = ['#fbbc04', '#34a853', '#4285f4', '#f28b82', '#d7aefb', '#80deea'];
+  const PEN_SIZES = [2.5, 4.5, 7, 11];
+  const HL_SIZES = [14, 20, 28, 36];
+
+  let markupStrokes = [];      // [{ id, tool, color, width, opacity, points: [[x,y],...] }]
+  let markupUndoStack = [];
+  let markupRedoStack = [];
+  let isDrawingMode = false;
+  let markupsVisible = true;
+  let markupTool = 'pen';      // 'pen' | 'hl' | 'eraser'
+  let penColor = '#1a73e8';
+  let penWidth = 4.5;
+  let hlColor = '#fbbc04';
+  let hlWidth = 20;
+  let activeStroke = null;
+  let activePathEl = null;
+  let isErasingDrag = false;
+  let selectedStrokeId = null;
+
+  const PAPER_SIZES = {
+    LETTER: { w: 780, h: 1010 },
+    A4: { w: 760, h: 1075 },
+    LEGAL: { w: 780, h: 1280 },
+    TABLOID: { w: 960, h: 1360 },
+    STATEMENT: { w: 560, h: 780 },
+    EXECUTIVE: { w: 700, h: 980 },
+    FOLIO: { w: 780, h: 1180 },
+    A3: { w: 960, h: 1358 },
+    A5: { w: 540, h: 760 },
+    B4: { w: 860, h: 1216 },
+    B5: { w: 660, h: 932 }
+  };
+
+  function bridge() {
+    return window.GravityBridge || null;
+  }
+
+  function rgbToHex(val) {
+    if (!val) return '';
+    val = String(val).trim();
+    if (val === 'transparent' || val === 'rgba(0, 0, 0, 0)') return 'transparent';
+    if (val.startsWith('#')) {
+      if (val.length === 4) {
+        return '#' + val[1] + val[1] + val[2] + val[2] + val[3] + val[3];
+      }
+      return val.toLowerCase();
+    }
+    const m = val.match(/rgba?\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+    if (!m) return '';
+    const r = Math.max(0, Math.min(255, parseInt(m[1], 10)));
+    const g = Math.max(0, Math.min(255, parseInt(m[2], 10)));
+    const b = Math.max(0, Math.min(255, parseInt(m[3], 10)));
+    return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+
+  function saveSelection() {
     const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
-      savedRange = sel.getRangeAt(0).cloneRange();
+    if (sel && sel.rangeCount > 0) {
+      const range = sel.getRangeAt(0);
+      if (editor.contains(range.commonAncestorContainer)) {
+        savedRange = range.cloneRange();
+      }
     }
   }
 
-  function restoreSavedSelection() {
-    editor.focus();
-    if (savedRange) {
-      try {
-        const sel = window.getSelection();
-        sel.removeAllRanges();
-        sel.addRange(savedRange);
-      } catch (e) {}
-    }
+  function restoreSelection() {
+    if (!savedRange) return;
+    try {
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+    } catch (_) {}
   }
 
-  function notifyBridge(fn, payload) {
-    if (window.GravityBridge && typeof window.GravityBridge[fn] === 'function') {
-      window.GravityBridge[fn](payload !== undefined ? String(payload) : '');
-    }
-  }
-
-  function scheduleSave() {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => {
-      const clone = editor.cloneNode(true);
-      clone.querySelectorAll('mark.gravity-find').forEach(m => m.replaceWith(document.createTextNode(m.textContent)));
-      clone.querySelectorAll('img.gravity-img-selected').forEach(img => img.classList.remove('gravity-img-selected'));
-      notifyBridge('onContentChanged', clone.innerHTML);
-      emitStats();
-    }, 320);
-  }
-
-  function emitStats() {
-    const text = (editor.innerText || '').trim();
-    const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
-    const chars = text.length;
-    const charsNoSpace = text.replace(/\s+/g, '').length;
-    const selText = (window.getSelection() ? window.getSelection().toString() : '').trim();
-    const selWords = selText ? selText.split(/\s+/).filter(Boolean).length : 0;
-    notifyBridge('onStatsChanged', JSON.stringify({ words, chars, charsNoSpace, selWords, selChars: selText.length }));
-  }
-
-  function getClosestTag(node, tagName) {
-    let cur = node && node.nodeType === 3 ? node.parentElement : node;
-    while (cur && cur !== editor) {
-      if (cur.tagName && cur.tagName.toLowerCase() === tagName.toLowerCase()) return cur;
-      cur = cur.parentElement;
+  function getClosestElement(node, selector) {
+    let el = node && node.nodeType === 1 ? node : (node ? node.parentElement : null);
+    while (el && el !== editor) {
+      if (el.matches && el.matches(selector)) return el;
+      el = el.parentElement;
     }
     return null;
   }
 
-  function emitSelectionState() {
+  function getCurrentBlock() {
     const sel = window.getSelection();
-    const anchor = sel && sel.anchorNode ? sel.anchorNode : null;
-    const inTable = !!getClosestTag(anchor, 'table');
-    const block = getClosestTag(anchor, 'h1') || getClosestTag(anchor, 'h2') ||
-                  getClosestTag(anchor, 'h3') || getClosestTag(anchor, 'h4') ||
-                  getClosestTag(anchor, 'h5') || getClosestTag(anchor, 'h6') ||
-                  getClosestTag(anchor, 'p');
-    const blockTag = block ? block.tagName.toLowerCase() : 'p';
-    notifyBridge('onSelectionStateChanged', JSON.stringify({
-      bold: document.queryCommandState('bold'),
-      italic: document.queryCommandState('italic'),
-      underline: document.queryCommandState('underline'),
-      strikethrough: document.queryCommandState('strikeThrough'),
-      superscript: document.queryCommandState('superscript'),
-      subscript: document.queryCommandState('subscript'),
-      unorderedList: document.queryCommandState('insertUnorderedList'),
-      orderedList: document.queryCommandState('insertOrderedList'),
-      inTable, onImage: !!selectedImg, blockTag,
-      selectedText: sel ? sel.toString() : ''
-    }));
+    let node = sel && sel.rangeCount ? sel.anchorNode : null;
+    if (!node || !editor.contains(node)) return null;
+    return getClosestElement(node, 'p, h1, h2, h3, h4, h5, h6, li, blockquote, div');
   }
 
-
-  // Clean Paste: strip ugly external white background-color highlights while keeping formatting
-  editor.addEventListener('paste', (e) => {
-    const html = e.clipboardData && e.clipboardData.getData('text/html');
-    if (html) {
-      e.preventDefault();
-      const tmp = document.createElement('div');
-      tmp.innerHTML = html;
-      tmp.querySelectorAll('script,style,meta,link').forEach(el => el.remove());
-      tmp.querySelectorAll('[style]').forEach(el => {
-        el.style.backgroundColor = '';
-        el.style.background = '';
-        el.style.color = '';
-        el.style.whiteSpace = '';
-      });
-      document.execCommand('insertHTML', false, tmp.innerHTML);
-      scheduleSave();
+  function serializeHtml() {
+    const clone = editor.cloneNode(true);
+    // Remove transient UI/find highlights
+    clone.querySelectorAll('mark.gravity-find').forEach(m => {
+      const text = document.createTextNode(m.textContent || '');
+      m.parentNode && m.parentNode.replaceChild(text, m);
+    });
+    clone.querySelectorAll('img.gravity-img-selected').forEach(img => {
+      img.classList.remove('gravity-img-selected');
+    });
+    clone.querySelectorAll('.gravity-markups-data').forEach(n => n.remove());
+    if (markupStrokes.length > 0) {
+      const holder = document.createElement('div');
+      holder.className = 'gravity-markups-data';
+      holder.setAttribute('style', 'display:none');
+      holder.setAttribute('data-markups', JSON.stringify(markupStrokes));
+      clone.appendChild(holder);
     }
-  });
+    return clone.innerHTML;
+  }
 
-  editor.addEventListener('input', (e) => {
-    if (suggestingMode && e.inputType === 'insertText' && e.data) {
-      const sel = window.getSelection();
-      if (sel && sel.anchorNode && !getClosestTag(sel.anchorNode, 'ins')) {
-        document.execCommand('delete', false, null);
-        document.execCommand('insertHTML', false, '<ins class="gravity-sug">' + e.data.replace(/</g,'&lt;') + '</ins>');
+  function notifyContentChangedImmediate() {
+    if (suppressSave || !currentTabId) return;
+    isDirty = false;
+    const b = bridge();
+    if (b && b.onContentChanged) {
+      b.onContentChanged(currentTabId, serializeHtml());
+    }
+  }
+
+  function scheduleSave() {
+    if (suppressSave) return;
+    isDirty = true;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      saveTimer = null;
+      notifyContentChangedImmediate();
+    }, 320);
+  }
+
+  function computeStats() {
+    const clone = editor.cloneNode(true);
+    clone.querySelectorAll('.gravity-markups-data, .gravity-page-num').forEach(n => n.remove());
+    const text = (clone.innerText || clone.textContent || '').replace(/\u200B/g, '');
+    const trimmed = text.trim();
+    const words = trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
+    const chars = text.replace(/\n/g, '').length;
+    const charsNoSpace = text.replace(/\s/g, '').length;
+
+    let selWords = 0;
+    let selChars = 0;
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      const st = sel.toString().replace(/\u200B/g, '');
+      selChars = st.length;
+      selWords = st.trim() ? st.trim().split(/\s+/).filter(Boolean).length : 0;
+    }
+
+    const b = bridge();
+    if (b && b.onStatsChanged) {
+      b.onStatsChanged(JSON.stringify({ words, chars, charsNoSpace, selWords, selChars }));
+    }
+  }
+
+  function emitSelectionState() {
+    saveSelection();
+    const sel = window.getSelection();
+    const anchor = sel && sel.rangeCount ? sel.anchorNode : null;
+    const el = anchor ? (anchor.nodeType === 1 ? anchor : anchor.parentElement) : null;
+    const inEditor = !!(el && editor.contains(el));
+
+    const cell = inEditor ? getClosestElement(el, 'td, th') : null;
+    if (cell) {
+      activeTableCell = cell;
+      renderTableOverlay(cell.closest('table'), cell);
+    } else if (!activeTableCell || !editor.contains(activeTableCell)) {
+      activeTableCell = null;
+      hideTableOverlay();
+    }
+
+    let blockTag = 'p';
+    const blk = inEditor ? getCurrentBlock() : null;
+    if (blk) {
+      const tag = blk.tagName.toLowerCase();
+      if (tag === 'h1' && blk.classList.contains('doc-title')) blockTag = 'title';
+      else if (tag === 'p' && blk.classList.contains('doc-subtitle')) blockTag = 'subtitle';
+      else if (/^h[1-6]$/.test(tag)) blockTag = tag;
+      else blockTag = 'p';
+    }
+
+    let fontFamily = 'Arial';
+    let fontSizePt = 11;
+    let textColor = '#000000';
+    let highlightColor = 'transparent';
+    let alignment = 'left';
+
+    if (inEditor && el) {
+      const cs = window.getComputedStyle(el);
+      if (cs.fontFamily) {
+        const first = cs.fontFamily.split(',')[0].replace(/['"]/g, '').trim();
+        if (first) fontFamily = first;
       }
-    }
-    if (e.data === '@') notifyBridge('onAtTrigger', '');
-    if (e.data === '/') {
-      const sel = window.getSelection();
-      const txt = sel && sel.anchorNode && sel.anchorNode.nodeValue ? sel.anchorNode.nodeValue.slice(0, sel.anchorOffset) : '';
-      if (txt === '/' || /\s\/$/.test(txt)) notifyBridge('onSlashTrigger', '');
-    }
-    if (e.data === '[') {
-      const sel = window.getSelection();
-      const txt = sel && sel.anchorNode && sel.anchorNode.nodeValue ? sel.anchorNode.nodeValue.slice(0, sel.anchorOffset) : '';
-      if (txt.endsWith('[[')) notifyBridge('onWikiTrigger', '');
-    }
-    scheduleSave();
-    emitSelectionState();
-  });
-
-  editor.addEventListener('click', (e) => {
-    const wl = e.target.closest ? e.target.closest('a.gravity-wikilink') : null;
-    if (wl) {
-      e.preventDefault();
-      const href = wl.getAttribute('href') || '';
-      if (href.startsWith('gravity://doc/')) {
-        notifyBridge('onOpenWikiLink', href.replace('gravity://doc/', ''));
-      }
-      return;
-    }
-    if (e.target && e.target.classList && e.target.classList.contains('gravity-code-diag-btn')) {
-      const wrap = e.target.closest('.gravity-code-wrap');
-      const pre = wrap ? wrap.querySelector('pre.gravity-code') : null;
-      if (wrap && pre && window.GravityDiagram) {
-        const lang = e.target.getAttribute('data-lang') || 'Auto';
-        const rawCode = pre.innerText || pre.textContent || '';
-        const res = window.GravityDiagram.buildDiagramBlock(rawCode, lang, true);
-        const temp = document.createElement('div');
-        temp.innerHTML = res.html;
-        const newCard = temp.firstElementChild;
-        if (wrap.nextElementSibling && wrap.nextElementSibling.classList.contains('gravity-diagram-card')) {
-          wrap.nextElementSibling.replaceWith(newCard);
-        } else {
-          wrap.parentNode.insertBefore(newCard, wrap.nextSibling);
+      if (cs.fontSize) {
+        const px = parseFloat(cs.fontSize);
+        if (!isNaN(px) && px > 0) {
+          fontSizePt = Math.max(8, Math.min(72, Math.round(px * 0.75)));
         }
-        scheduleSave();
-        notifyBridge('onSmartToolResult', 'Diagram added below ' + res.lang + ' code block (' + res.nodeCount + ' nodes)');
       }
-      return;
-    }
-    if (selectedImg && e.target !== selectedImg) {
-      selectedImg.classList.remove('gravity-img-selected');
-      selectedImg = null;
-    }
-    if (e.target && e.target.tagName === 'IMG') {
-      selectedImg = e.target;
-      selectedImg.classList.add('gravity-img-selected');
-    }
-    if (e.target && e.target.type === 'checkbox') {
-      if (e.target.checked) e.target.setAttribute('checked', 'checked');
-      else e.target.removeAttribute('checked');
-      scheduleSave();
-    }
-    emitSelectionState();
-  });
+      const fc = rgbToHex(cs.color);
+      if (fc && fc !== 'transparent') textColor = fc;
 
-  // Double-tap any rendered LaTeX equation to edit its raw LaTeX
-  editor.addEventListener('dblclick', (e) => {
-    const mathEl = e.target.closest ? e.target.closest('.gravity-math') : null;
-    if (mathEl) {
-      notifyBridge('onEditLatexRequested', JSON.stringify({
-        id: mathEl.getAttribute('data-glx-id') || '',
-        latex: mathEl.getAttribute('data-latex') || '',
-        display: mathEl.getAttribute('data-display') === '1'
+      const bg = rgbToHex(cs.backgroundColor);
+      const pageBgHex = rgbToHex(window.getComputedStyle(pageHost).backgroundColor);
+      if (bg && bg !== 'transparent' && bg !== pageBgHex) {
+        highlightColor = bg;
+      }
+
+      const ta = (cs.textAlign || 'left').toLowerCase();
+      if (ta.includes('center')) alignment = 'center';
+      else if (ta.includes('right') || ta === 'end') alignment = 'right';
+      else if (ta.includes('justify')) alignment = 'justify';
+      else alignment = 'left';
+    }
+
+    let bold = false, italic = false, underline = false, strikethrough = false;
+    let superscript = false, subscript = false, unorderedList = false, orderedList = false;
+    try {
+      bold = document.queryCommandState('bold');
+      italic = document.queryCommandState('italic');
+      underline = document.queryCommandState('underline');
+      strikethrough = document.queryCommandState('strikeThrough');
+      superscript = document.queryCommandState('superscript');
+      subscript = document.queryCommandState('subscript');
+      unorderedList = document.queryCommandState('insertUnorderedList');
+      orderedList = document.queryCommandState('insertOrderedList');
+    } catch (_) {}
+
+    const state = {
+      bold,
+      italic,
+      underline,
+      strikethrough,
+      superscript,
+      subscript,
+      unorderedList,
+      orderedList,
+      inTable: !!(cell || (activeTableCell && editor.contains(activeTableCell))),
+      onImage: !!(activeImage && editor.contains(activeImage)),
+      blockTag,
+      fontFamily,
+      fontSizePt,
+      textColor,
+      highlightColor,
+      alignment,
+      selectedText: sel ? sel.toString() : ''
+    };
+
+    const b = bridge();
+    if (b && b.onSelectionStateChanged) {
+      b.onSelectionStateChanged(JSON.stringify(state));
+    }
+    computeStats();
+  }
+
+  // ==================== MARKUPS (DOCUMENT-ANCHORED SVG) ====================
+  function notifyMarkupsState() {
+    const b = bridge();
+    if (b && b.onMarkupsStateChanged) {
+      b.onMarkupsStateChanged(JSON.stringify({
+        isDrawing: isDrawingMode,
+        hasMarkups: markupStrokes.length > 0,
+        visible: markupsVisible
       }));
     }
+  }
+
+  function syncSvgDimensions() {
+    const w = Math.max(pageHost.scrollWidth, pageHost.clientWidth, 1);
+    const h = Math.max(pageHost.scrollHeight, pageHost.clientHeight, 1);
+    markupSvg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+    markupSvg.style.width = w + 'px';
+    markupSvg.style.height = h + 'px';
+  }
+
+  function pointsToPathD(pts) {
+    if (!pts || pts.length === 0) return '';
+    if (pts.length === 1) {
+      const [x, y] = pts[0];
+      return `M ${x.toFixed(1)} ${y.toFixed(1)} L ${(x + 0.1).toFixed(1)} ${(y + 0.1).toFixed(1)}`;
+    }
+    let d = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
+    for (let i = 1; i < pts.length - 1; i++) {
+      const mx = (pts[i][0] + pts[i + 1][0]) / 2;
+      const my = (pts[i][1] + pts[i + 1][1]) / 2;
+      d += ` Q ${pts[i][0].toFixed(1)} ${pts[i][1].toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+    }
+    const last = pts[pts.length - 1];
+    d += ` L ${last[0].toFixed(1)} ${last[1].toFixed(1)}`;
+    return d;
+  }
+
+  function renderMarkups() {
+    syncSvgDimensions();
+    markupSvg.innerHTML = '';
+    markupSvg.classList.toggle('hidden-markups', !markupsVisible);
+    markupSvg.classList.toggle('drawing', isDrawingMode);
+    markupSvg.classList.toggle('erasing', isDrawingMode && markupTool === 'eraser');
+
+    for (const s of markupStrokes) {
+      const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      p.setAttribute('class', 'gm-stroke');
+      p.setAttribute('data-stroke-id', s.id);
+      p.setAttribute('d', pointsToPathD(s.points));
+      p.setAttribute('stroke', s.color);
+      p.setAttribute('stroke-width', String(s.width));
+      p.setAttribute('stroke-opacity', String(s.opacity != null ? s.opacity : 1));
+      if (s.tool === 'hl') {
+        p.style.mixBlendMode = isDarkCanvas ? 'screen' : 'multiply';
+      }
+      p.addEventListener('click', (ev) => {
+        if (isDrawingMode) return;
+        ev.stopPropagation();
+        selectMarkupStroke(s.id, p);
+      });
+      markupSvg.appendChild(p);
+    }
+
+    if (selectedStrokeId) {
+      const el = markupSvg.querySelector(`path[data-stroke-id="${selectedStrokeId}"]`);
+      if (el) selectMarkupStroke(selectedStrokeId, el);
+      else clearMarkupSelection();
+    }
+    notifyMarkupsState();
+  }
+
+  function clearMarkupSelection() {
+    selectedStrokeId = null;
+    selectBox.style.display = 'none';
+    markupPopover.style.display = 'none';
+  }
+
+  function selectMarkupStroke(id, pathEl) {
+    selectedStrokeId = id;
+    const bb = pathEl.getBBox();
+    const pad = 8;
+    const left = Math.max(0, bb.x - pad);
+    const top = Math.max(0, bb.y - pad);
+    const width = Math.max(24, bb.width + pad * 2);
+    const height = Math.max(24, bb.height + pad * 2);
+
+    selectBox.style.left = left + 'px';
+    selectBox.style.top = top + 'px';
+    selectBox.style.width = width + 'px';
+    selectBox.style.height = height + 'px';
+    selectBox.style.display = 'block';
+
+    markupPopover.style.display = 'flex';
+    const popW = markupPopover.offsetWidth || 200;
+    const hostW = pageHost.clientWidth || 360;
+    const popLeft = Math.max(8, Math.min(hostW - popW - 8, left + width / 2 - popW / 2));
+    const popTop = top > 48 ? top - 44 : top + height + 8;
+    markupPopover.style.left = popLeft + 'px';
+    markupPopover.style.top = popTop + 'px';
+  }
+
+  document.getElementById('gm-pop-delete').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    if (!selectedStrokeId) return;
+    pushMarkupUndo();
+    markupStrokes = markupStrokes.filter(s => s.id !== selectedStrokeId);
+    clearMarkupSelection();
+    renderMarkups();
+    scheduleSave();
   });
 
+  document.getElementById('gm-pop-hide').addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    markupsVisible = false;
+    clearMarkupSelection();
+    renderMarkups();
+  });
 
-  // --- EXACT GOOGLE DOCS ON-CANVAS TABLE HANDLES ---
-  const gtOverlay = document.getElementById('gravity-table-overlay');
-  const gtAddRow = document.getElementById('gt-add-row');
-  const gtAddCol = document.getElementById('gt-add-col');
-  const gtMiniBar = document.getElementById('gt-mini-bar');
-  let activeTableCell = null;
-
-  function updateTableHandles() {
-    if (!gtOverlay) return;
-    const editable = editor.getAttribute('contenteditable') === 'true';
-    const sel = window.getSelection();
-    const anchor = sel && sel.anchorNode ? sel.anchorNode : null;
-    const cell = editable ? (getClosestTag(anchor, 'td') || getClosestTag(anchor, 'th')) : null;
-    const table = cell ? getClosestTag(cell, 'table') : null;
-    if (!table || !cell) {
-      gtOverlay.style.display = 'none';
-      activeTableCell = null;
-      return;
-    }
-    activeTableCell = cell;
-    const rect = table.getBoundingClientRect();
-    if (rect.bottom < 0 || rect.top > window.innerHeight) {
-      gtOverlay.style.display = 'none';
-      return;
-    }
-    gtOverlay.style.display = 'block';
-    // Bottom-left '+' handle (Add Row)
-    gtAddRow.style.left = Math.max(6, rect.left - 4) + 'px';
-    gtAddRow.style.top = Math.min(window.innerHeight - 36, rect.bottom + 4) + 'px';
-    // Top-right '+' handle (Add Column)
-    gtAddCol.style.left = Math.min(window.innerWidth - 34, rect.right - 12) + 'px';
-    gtAddCol.style.top = Math.max(6, rect.top - 12) + 'px';
-    // Quick contextual pill above table
-    gtMiniBar.style.left = Math.max(8, Math.min(window.innerWidth - 280, rect.left)) + 'px';
-    gtMiniBar.style.top = Math.max(6, rect.top - 52) + 'px';
-    renderTableHeaderBars(table, cell);
+  function pushMarkupUndo() {
+    markupUndoStack.push(JSON.stringify(markupStrokes));
+    if (markupUndoStack.length > 40) markupUndoStack.shift();
+    markupRedoStack = [];
   }
 
-  const gtColBars = document.getElementById('gt-col-bars');
-  const gtRowBars = document.getElementById('gt-row-bars');
-  let selectedTableCells = [];
-
-  function clearCellSelection() {
-    editor.querySelectorAll('.gt-selected-cell').forEach(c => c.classList.remove('gt-selected-cell'));
-    selectedTableCells = [];
+  function getDocPoint(clientX, clientY) {
+    const rect = pageHost.getBoundingClientRect();
+    return [clientX - rect.left, clientY - rect.top];
   }
 
-  function renderTableHeaderBars(table, activeCell) {
-    if (!gtColBars || !gtRowBars) return;
-    const rect = table.getBoundingClientRect();
-    gtColBars.style.left = rect.left + 'px';
-    gtColBars.style.top = Math.max(4, rect.top - 16) + 'px';
-    gtColBars.style.width = rect.width + 'px';
-    gtColBars.innerHTML = '';
+  function eraseStrokeAt(clientX, clientY) {
+    const [px, py] = getDocPoint(clientX, clientY);
+    const hitRadius = 18;
+    const idx = markupStrokes.findIndex(s =>
+      s.points.some(([x, y]) => Math.hypot(x - px, y - py) <= Math.max(hitRadius, s.width))
+    );
+    if (idx !== -1) {
+      pushMarkupUndo();
+      markupStrokes.splice(idx, 1);
+      renderMarkups();
+      scheduleSave();
+    }
+  }
 
-    const firstRow = table.rows[0];
-    if (firstRow) {
-      Array.from(firstRow.cells).forEach((c, cIdx) => {
-        const seg = document.createElement('div');
-        seg.className = 'gt-sel-seg' + (activeCell && activeCell.cellIndex === cIdx ? ' active' : '');
-        seg.style.width = Math.max(12, c.getBoundingClientRect().width - 2) + 'px';
-        seg.addEventListener('mousedown', (ev) => {
-          ev.preventDefault();
-          clearCellSelection();
-          Array.from(table.rows).forEach(r => {
-            if (r.cells[cIdx]) { r.cells[cIdx].classList.add('gt-selected-cell'); selectedTableCells.push(r.cells[cIdx]); }
-          });
-        });
-        const grip = document.createElement('div');
-        grip.className = 'gt-resize-grip';
-        grip.addEventListener('pointerdown', (ev) => {
-          ev.stopPropagation(); ev.preventDefault();
-          const startX = ev.clientX;
-          const startW = c.getBoundingClientRect().width;
-          const onMove = (mv) => {
-            const nw = Math.max(44, Math.round(startW + (mv.clientX - startX)));
-            Array.from(table.rows).forEach(r => { if (r.cells[cIdx]) r.cells[cIdx].style.width = nw + 'px'; });
-            updateTableHandles();
-          };
-          const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); scheduleSave(); };
-          window.addEventListener('pointermove', onMove);
-          window.addEventListener('pointerup', onUp);
-        });
-        seg.appendChild(grip);
-        gtColBars.appendChild(seg);
-      });
+  function onMarkupPointerDown(ev) {
+    if (!isDrawingMode) return;
+    ev.preventDefault();
+    markupSubtray.style.display = 'none';
+    clearMarkupSelection();
+    syncSvgDimensions();
+
+    const pt = ev.touches ? ev.touches[0] : ev;
+    if (markupTool === 'eraser') {
+      isErasingDrag = true;
+      eraseStrokeAt(pt.clientX, pt.clientY);
+      return;
     }
 
-    gtRowBars.style.left = Math.max(4, rect.left - 16) + 'px';
-    gtRowBars.style.top = rect.top + 'px';
-    gtRowBars.style.height = rect.height + 'px';
-    gtRowBars.innerHTML = '';
-    Array.from(table.rows).forEach((r, rIdx) => {
-      const seg = document.createElement('div');
-      seg.className = 'gt-sel-seg' + (activeCell && activeCell.parentElement === r ? ' active' : '');
-      seg.style.height = Math.max(12, r.getBoundingClientRect().height - 2) + 'px';
-      seg.addEventListener('mousedown', (ev) => {
-        ev.preventDefault();
-        clearCellSelection();
-        Array.from(r.cells).forEach(cell => { cell.classList.add('gt-selected-cell'); selectedTableCells.push(cell); });
+    pushMarkupUndo();
+    const [x, y] = getDocPoint(pt.clientX, pt.clientY);
+    const isHl = markupTool === 'hl';
+    activeStroke = {
+      id: 'ms_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+      tool: markupTool,
+      color: isHl ? hlColor : penColor,
+      width: isHl ? hlWidth : penWidth,
+      opacity: isHl ? 0.36 : 1,
+      points: [[x, y]]
+    };
+    markupStrokes.push(activeStroke);
+
+    activePathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    activePathEl.setAttribute('class', 'gm-stroke');
+    activePathEl.setAttribute('data-stroke-id', activeStroke.id);
+    activePathEl.setAttribute('stroke', activeStroke.color);
+    activePathEl.setAttribute('stroke-width', String(activeStroke.width));
+    activePathEl.setAttribute('stroke-opacity', String(activeStroke.opacity));
+    if (isHl) activePathEl.style.mixBlendMode = isDarkCanvas ? 'screen' : 'multiply';
+    activePathEl.setAttribute('d', pointsToPathD(activeStroke.points));
+    markupSvg.appendChild(activePathEl);
+  }
+
+  function onMarkupPointerMove(ev) {
+    if (!isDrawingMode) return;
+    const pt = ev.touches ? ev.touches[0] : ev;
+    if (isErasingDrag && markupTool === 'eraser') {
+      ev.preventDefault();
+      eraseStrokeAt(pt.clientX, pt.clientY);
+      return;
+    }
+    if (!activeStroke || !activePathEl) return;
+    ev.preventDefault();
+    const [x, y] = getDocPoint(pt.clientX, pt.clientY);
+    const last = activeStroke.points[activeStroke.points.length - 1];
+    if (Math.hypot(x - last[0], y - last[1]) >= 2) {
+      activeStroke.points.push([x, y]);
+      activePathEl.setAttribute('d', pointsToPathD(activeStroke.points));
+    }
+  }
+
+  function onMarkupPointerUp() {
+    if (isErasingDrag) {
+      isErasingDrag = false;
+      return;
+    }
+    if (!activeStroke) return;
+    activeStroke = null;
+    activePathEl = null;
+    renderMarkups();
+    scheduleSave();
+  }
+
+  markupSvg.addEventListener('touchstart', onMarkupPointerDown, { passive: false });
+  markupSvg.addEventListener('touchmove', onMarkupPointerMove, { passive: false });
+  markupSvg.addEventListener('touchend', onMarkupPointerUp);
+  markupSvg.addEventListener('mousedown', onMarkupPointerDown);
+  window.addEventListener('mousemove', onMarkupPointerMove);
+  window.addEventListener('mouseup', onMarkupPointerUp);
+
+  function refreshMarkupToolbarUI() {
+    document.getElementById('gm-btn-pen').classList.toggle('active', markupTool === 'pen');
+    document.getElementById('gm-btn-hl').classList.toggle('active', markupTool === 'hl');
+    document.getElementById('gm-btn-eraser').classList.toggle('active', markupTool === 'eraser');
+    document.getElementById('gm-pen-bar').style.background = penColor;
+    document.getElementById('gm-hl-bar').style.background = hlColor;
+    document.getElementById('gm-eye-icon').style.opacity = markupsVisible ? '1' : '0.45';
+  }
+
+  function populateSubtray() {
+    const isHl = markupTool === 'hl';
+    const colors = isHl ? HL_COLORS : PEN_COLORS;
+    const sizes = isHl ? HL_SIZES : PEN_SIZES;
+    const curColor = isHl ? hlColor : penColor;
+    const curSize = isHl ? hlWidth : penWidth;
+
+    gmColorRow.innerHTML = '';
+    colors.forEach(c => {
+      const sw = document.createElement('div');
+      sw.className = 'gm-swatch' + (c.toLowerCase() === curColor.toLowerCase() ? ' active' : '');
+      sw.style.background = c;
+      if (c.toLowerCase() === '#ffffff') sw.style.boxShadow = 'inset 0 0 0 1px #5f6368';
+      sw.addEventListener('click', () => {
+        if (isHl) hlColor = c; else penColor = c;
+        refreshMarkupToolbarUI();
+        populateSubtray();
       });
-      const grip = document.createElement('div');
-      grip.className = 'gt-resize-grip';
-      grip.addEventListener('pointerdown', (ev) => {
-        ev.stopPropagation(); ev.preventDefault();
-        const startY = ev.clientY;
-        const startH = r.getBoundingClientRect().height;
-        const onMove = (mv) => {
-          r.style.height = Math.max(24, Math.round(startH + (mv.clientY - startY))) + 'px';
-          updateTableHandles();
-        };
-        const onUp = () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); scheduleSave(); };
-        window.addEventListener('pointermove', onMove);
-        window.addEventListener('pointerup', onUp);
+      gmColorRow.appendChild(sw);
+    });
+
+    gmSizeRow.innerHTML = '';
+    sizes.forEach((sz, idx) => {
+      const btn = document.createElement('div');
+      btn.className = 'gm-size-btn' + (sz === curSize ? ' active' : '');
+      const dot = document.createElement('div');
+      dot.className = 'gm-size-dot';
+      const px = 6 + idx * 4;
+      dot.style.width = px + 'px';
+      dot.style.height = px + 'px';
+      btn.appendChild(dot);
+      btn.addEventListener('click', () => {
+        if (isHl) hlWidth = sz; else penWidth = sz;
+        populateSubtray();
       });
-      seg.appendChild(grip);
-      gtRowBars.appendChild(seg);
+      gmSizeRow.appendChild(btn);
     });
   }
 
-  gtAddRow.addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.addTableRow(); setTimeout(updateTableHandles, 40); });
-  gtAddCol.addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.addTableCol(); setTimeout(updateTableHandles, 40); });
-  document.getElementById('gt-cut').addEventListener('mousedown', (e) => { e.preventDefault(); document.execCommand('cut'); scheduleSave(); });
-  document.getElementById('gt-copy').addEventListener('mousedown', (e) => { e.preventDefault(); document.execCommand('copy'); });
-  document.getElementById('gt-paste').addEventListener('mousedown', (e) => { e.preventDefault(); document.execCommand('paste'); scheduleSave(); });
-  document.getElementById('gt-sel-all').addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    const tbl = activeTableCell ? getClosestTag(activeTableCell, 'table') : null;
-    if (tbl) { clearCellSelection(); tbl.querySelectorAll('td,th').forEach(c => { c.classList.add('gt-selected-cell'); selectedTableCells.push(c); }); }
-  });
-  document.getElementById('gt-merge-r').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.mergeCellRight(); setTimeout(updateTableHandles, 40); });
-  document.getElementById('gt-del-row').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTableRow(); setTimeout(updateTableHandles, 40); });
-  document.getElementById('gt-del-col').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTableCol(); setTimeout(updateTableHandles, 40); });
-  document.getElementById('gt-del-tbl').addEventListener('mousedown', (e) => { e.preventDefault(); window.GravityEditor.deleteTable(); gtOverlay.style.display = 'none'; });
-  window.addEventListener('scroll', updateTableHandles, true);
-  window.addEventListener('resize', updateTableHandles);
-
-  // --- IMAGE ON-CANVAS OVERLAY, SUGGESTION ACCEPT/REJECT & FAST-SCROLL HEADING PILL ---
-  const giOverlay = document.getElementById('gravity-img-overlay');
-  const gsCard = document.getElementById('gravity-sug-card');
-  const fastPill = document.getElementById('gravity-fast-pill');
-  let activeSugEl = null;
-  let fastTimer = null;
-
-  function updateImageOverlay() {
-    const editable = editor.getAttribute('contenteditable') === 'true';
-    if (!editable || !selectedImg || !editor.contains(selectedImg)) {
-      giOverlay.style.display = 'none';
-      return;
+  document.getElementById('gm-btn-pen').addEventListener('click', () => {
+    if (markupTool === 'pen') {
+      markupSubtray.style.display = markupSubtray.style.display === 'flex' ? 'none' : 'flex';
+    } else {
+      markupTool = 'pen';
+      markupSubtray.style.display = 'none';
     }
-    const r = selectedImg.getBoundingClientRect();
-    giOverlay.style.display = 'block';
-    giOverlay.style.left = Math.max(8, Math.min(window.innerWidth - 220, r.left)) + 'px';
-    giOverlay.style.top = Math.max(8, r.top - 36) + 'px';
+    refreshMarkupToolbarUI();
+    populateSubtray();
+    renderMarkups();
+  });
+
+  document.getElementById('gm-btn-hl').addEventListener('click', () => {
+    if (markupTool === 'hl') {
+      markupSubtray.style.display = markupSubtray.style.display === 'flex' ? 'none' : 'flex';
+    } else {
+      markupTool = 'hl';
+      markupSubtray.style.display = 'none';
+    }
+    refreshMarkupToolbarUI();
+    populateSubtray();
+    renderMarkups();
+  });
+
+  document.getElementById('gm-btn-eraser').addEventListener('click', () => {
+    markupTool = 'eraser';
+    markupSubtray.style.display = 'none';
+    refreshMarkupToolbarUI();
+    renderMarkups();
+  });
+
+  document.getElementById('gm-btn-eye').addEventListener('click', () => {
+    markupsVisible = !markupsVisible;
+    refreshMarkupToolbarUI();
+    renderMarkups();
+  });
+
+  document.getElementById('gm-btn-close').addEventListener('click', () => {
+    api.toggleMarkupsMode(false);
+  });
+
+  // ==================== TABLE FLOATING OVERLAY ====================
+  function hideTableOverlay() {
+    tableOverlay.style.display = 'none';
+    tableOverlay.innerHTML = '';
   }
 
-  document.getElementById('gi-smaller').addEventListener('mousedown', (e) => {
-    e.preventDefault(); if (!selectedImg) return;
-    const cur = parseInt(selectedImg.style.width || '85', 10);
-    selectedImg.style.width = Math.max(20, cur - 10) + '%'; scheduleSave(); updateImageOverlay();
-  });
-  document.getElementById('gi-larger').addEventListener('mousedown', (e) => {
-    e.preventDefault(); if (!selectedImg) return;
-    const cur = parseInt(selectedImg.style.width || '85', 10);
-    selectedImg.style.width = Math.min(100, cur + 10) + '%'; scheduleSave(); updateImageOverlay();
-  });
-  document.getElementById('gi-rot').addEventListener('mousedown', (e) => {
-    e.preventDefault(); if (!selectedImg) return;
-    const curDeg = parseInt(selectedImg.getAttribute('data-rot') || '0', 10);
-    const nextDeg = (curDeg + 90) % 360;
-    selectedImg.setAttribute('data-rot', String(nextDeg));
-    selectedImg.style.transform = nextDeg ? ('rotate(' + nextDeg + 'deg)') : '';
-    scheduleSave();
-  });
-  document.getElementById('gi-del').addEventListener('mousedown', (e) => {
-    e.preventDefault(); window.GravityEditor.deleteImage(); giOverlay.style.display = 'none';
-  });
-
-  document.getElementById('gs-acc').addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    if (activeSugEl && activeSugEl.parentNode) {
-      activeSugEl.replaceWith(document.createTextNode(activeSugEl.textContent));
-      scheduleSave();
-    }
-    activeSugEl = null; gsCard.style.display = 'none';
-  });
-  document.getElementById('gs-rej').addEventListener('mousedown', (e) => {
-    e.preventDefault();
-    if (activeSugEl && activeSugEl.parentNode) {
-      activeSugEl.remove();
-      scheduleSave();
-    }
-    activeSugEl = null; gsCard.style.display = 'none';
-  });
-
-  editor.addEventListener('click', (e) => {
-    const wl = e.target.closest ? e.target.closest('a.gravity-wikilink') : null;
-    if (wl) {
-      e.preventDefault();
-      const href = wl.getAttribute('href') || '';
-      if (href.startsWith('gravity://doc/')) {
-        notifyBridge('onOpenWikiLink', href.replace('gravity://doc/', ''));
-      }
+  function renderTableOverlay(table, cell) {
+    if (!table || !isEditable || isDrawingMode) {
+      hideTableOverlay();
       return;
     }
-    setTimeout(updateImageOverlay, 20);
-    const sug = e.target.closest ? e.target.closest('ins.gravity-sug') : null;
-    if (sug) { activeSugEl = sug; gsCard.style.display = 'flex'; }
-    else { activeSugEl = null; gsCard.style.display = 'none'; }
+    const hostRect = pageHost.getBoundingClientRect();
+    const tRect = table.getBoundingClientRect();
+    const top = tRect.top - hostRect.top;
+    const left = tRect.left - hostRect.left;
+    const width = tRect.width;
+    const height = tRect.height;
+
+    tableOverlay.style.display = 'block';
+    tableOverlay.innerHTML = '';
+
+    const firstRow = table.rows[0];
+    if (firstRow) {
+      const cells = Array.from(firstRow.cells);
+      const cellIdx = cell ? cell.cellIndex : -1;
+      cells.forEach((c, idx) => {
+        const cr = c.getBoundingClientRect();
+        const bar = document.createElement('div');
+        bar.className = 'to-col-bar' + (idx === cellIdx ? ' active' : '');
+        bar.style.left = (cr.left - hostRect.left) + 'px';
+        bar.style.top = (top - 16) + 'px';
+        bar.style.width = cr.width + 'px';
+        bar.style.height = '14px';
+        bar.addEventListener('mousedown', e => e.preventDefault());
+        bar.addEventListener('click', () => {
+          activeTableCell = c;
+          c.focus && c.focus();
+          renderTableOverlay(table, c);
+        });
+        tableOverlay.appendChild(bar);
+
+        if (idx < cells.length - 1) {
+          const grip = document.createElement('div');
+          grip.className = 'to-resize-col';
+          grip.style.left = (cr.right - hostRect.left) + 'px';
+          grip.style.top = (top - 20) + 'px';
+          let startX = 0;
+          let startW = cr.width;
+          const onMove = (ev) => {
+            const pt = ev.touches ? ev.touches[0] : ev;
+            const dx = pt.clientX - startX;
+            const nw = Math.max(40, Math.round(startW + dx));
+            c.style.width = nw + 'px';
+            renderTableOverlay(table, cell);
+          };
+          const onUp = () => {
+            window.removeEventListener('mousemove', onMove);
+            window.removeEventListener('mouseup', onUp);
+            window.removeEventListener('touchmove', onMove);
+            window.removeEventListener('touchend', onUp);
+            scheduleSave();
+          };
+          const onDown = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            const pt = ev.touches ? ev.touches[0] : ev;
+            startX = pt.clientX;
+            startW = c.getBoundingClientRect().width;
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onUp);
+          };
+          grip.addEventListener('mousedown', onDown);
+          grip.addEventListener('touchstart', onDown, { passive: false });
+          tableOverlay.appendChild(grip);
+        }
+      });
+    }
+
+    const rowIdx = cell && cell.parentElement ? cell.parentElement.rowIndex : -1;
+    Array.from(table.rows).forEach((r, idx) => {
+      const rr = r.getBoundingClientRect();
+      const bar = document.createElement('div');
+      bar.className = 'to-row-bar' + (idx === rowIdx ? ' active' : '');
+      bar.style.left = (left - 16) + 'px';
+      bar.style.top = (rr.top - hostRect.top) + 'px';
+      bar.style.width = '14px';
+      bar.style.height = rr.height + 'px';
+      bar.addEventListener('mousedown', e => e.preventDefault());
+      bar.addEventListener('click', () => {
+        if (r.cells[0]) {
+          activeTableCell = r.cells[0];
+          renderTableOverlay(table, r.cells[0]);
+        }
+      });
+      tableOverlay.appendChild(bar);
+    });
+
+    // + Add column pill on right
+    const addCol = document.createElement('div');
+    addCol.className = 'to-add-btn';
+    addCol.textContent = '+';
+    addCol.style.left = (left + width + 6) + 'px';
+    addCol.style.top = (top + height / 2 - 12) + 'px';
+    addCol.addEventListener('mousedown', e => e.preventDefault());
+    addCol.addEventListener('click', (e) => {
+      e.stopPropagation();
+      api.addTableCol();
+    });
+    tableOverlay.appendChild(addCol);
+
+    // + Add row pill on bottom
+    const addRow = document.createElement('div');
+    addRow.className = 'to-add-btn';
+    addRow.textContent = '+';
+    addRow.style.left = (left + width / 2 - 12) + 'px';
+    addRow.style.top = (top + height + 6) + 'px';
+    addRow.addEventListener('mousedown', e => e.preventDefault());
+    addRow.addEventListener('click', (e) => {
+      e.stopPropagation();
+      api.addTableRow();
+    });
+    tableOverlay.appendChild(addRow);
+  }
+
+  function getActiveCell() {
+    const sel = window.getSelection();
+    const node = sel && sel.rangeCount ? sel.anchorNode : null;
+    const c = node ? getClosestElement(node, 'td, th') : null;
+    if (c) {
+      activeTableCell = c;
+      return c;
+    }
+    if (activeTableCell && editor.contains(activeTableCell)) return activeTableCell;
+    return null;
+  }
+
+  // ==================== EDITOR EVENTS ====================
+  editor.addEventListener('input', () => {
+    syncSvgDimensions();
+    scheduleSave();
+    computeStats();
   });
 
-  window.addEventListener('scroll', () => {
-    updateImageOverlay();
-    const heads = Array.from(editor.querySelectorAll('h1, h2, h3'));
-    if (heads.length < 2) return;
-    let current = '';
-    for (const h of heads) {
-      if (h.getBoundingClientRect().top <= 120) current = (h.innerText || '').trim();
+  editor.addEventListener('keyup', (ev) => {
+    if (ev.key === '@') {
+      const b = bridge();
+      if (b && b.onAtTrigger) b.onAtTrigger('');
     }
-    if (current) {
-      fastPill.textContent = current;
-      fastPill.style.display = 'block';
-      clearTimeout(fastTimer);
-      fastTimer = setTimeout(() => { fastPill.style.display = 'none'; }, 1400);
+    emitSelectionState();
+  });
+
+  editor.addEventListener('click', (ev) => {
+    clearMarkupSelection();
+    if (ev.target && ev.target.tagName === 'IMG') {
+      editor.querySelectorAll('img.gravity-img-selected').forEach(i => i.classList.remove('gravity-img-selected'));
+      activeImage = ev.target;
+      activeImage.classList.add('gravity-img-selected');
+    } else {
+      if (activeImage) activeImage.classList.remove('gravity-img-selected');
+      activeImage = null;
     }
-  }, true);
+    const cell = getClosestElement(ev.target, 'td, th');
+    if (cell) {
+      activeTableCell = cell;
+    } else {
+      activeTableCell = null;
+      hideTableOverlay();
+    }
+    emitSelectionState();
+  });
 
+  document.addEventListener('selectionchange', () => {
+    if (!isDrawingMode) emitSelectionState();
+  });
 
-  document.addEventListener('selectionchange', () => { saveCurrentSelection(); emitSelectionState(); updateTableHandles(); });
+  pageHost.addEventListener('click', (ev) => {
+    if (ev.target === pageHost || ev.target === markupSvg) {
+      clearMarkupSelection();
+    }
+  });
 
-  window.GravityEditor = {
-    setHtml(html) {
+  editor.addEventListener('beforeinput', (ev) => {
+    if (!isSuggesting || !isEditable) return;
+    if (ev.inputType === 'insertText' && ev.data) {
+      ev.preventDefault();
+      const span = document.createElement('span');
+      span.className = 'gravity-suggest-ins';
+      span.textContent = ev.data;
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount) {
+        const r = sel.getRangeAt(0);
+        r.deleteContents();
+        r.insertNode(span);
+        r.setStartAfter(span);
+        r.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(r);
+      }
+      scheduleSave();
+    }
+  });
+
+  // ==================== PUBLIC API (window.GravityEditor) ====================
+  const api = {
+    setHtml(html, tabId) {
+      suppressSave = true;
+      if (saveTimer) { clearTimeout(saveTimer); saveTimer = null; }
+      isDirty = false;
+      currentTabId = tabId || '';
+      activeImage = null;
+      activeTableCell = null;
+      clearMarkupSelection();
+      hideTableOverlay();
+
       editor.innerHTML = html && html.trim() ? html : '<p><br></p>';
-      footnoteCounter = editor.querySelectorAll('.gravity-footnote-ref').length;
-      emitStats(); emitSelectionState();
-    },
-    setEditable(enabled) {
-      editor.setAttribute('contenteditable', enabled ? 'true' : 'false');
-      if (enabled) editor.focus();
-      updateTableHandles();
-    },
-    setSuggestingMode(enabled) { suggestingMode = !!enabled; },
-    applyPageSetup(isPageless, printLayout, orientation, pageColorHex, paperSize) {
-      const noPrint = !!isPageless || !printLayout;
-      document.body.classList.toggle('pageless', !!isPageless);
-      document.body.classList.toggle('no-print-layout', noPrint);
-      document.body.classList.toggle('print-layout', !noPrint);
-      document.body.classList.toggle('landscape', orientation === 'LANDSCAPE' && !noPrint);
-      const sizeWidths = { A5: 560, STATEMENT: 540, B5: 660, EXECUTIVE: 695, A4: 794, LETTER: 816, LEGAL: 816, FOLIO: 816, B4: 945, TABLOID: 1056, A3: 1122 };
-      if (!noPrint) {
-        let w = sizeWidths[paperSize] || 794;
-        if (orientation === 'LANDSCAPE') w = Math.round(w * 1.32);
-        editor.style.maxWidth = w + 'px';
-      } else {
-        editor.style.maxWidth = '100%';
+
+      // Extract persisted document-anchored markups
+      markupStrokes = [];
+      markupUndoStack = [];
+      markupRedoStack = [];
+      const holder = editor.querySelector('.gravity-markups-data');
+      if (holder) {
+        try {
+          const parsed = JSON.parse(holder.getAttribute('data-markups') || '[]');
+          if (Array.isArray(parsed)) markupStrokes = parsed;
+        } catch (_) {}
+        holder.remove();
       }
-      if (pageColorHex && pageColorHex.toUpperCase() !== '#FFFFFF') {
-        editor.style.backgroundColor = pageColorHex;
-        const m = /^#?([0-9a-f]{6})$/i.exec(pageColorHex.trim());
-        if (m) {
-          const n = parseInt(m[1], 16);
-          const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-          editor.style.color = lum > 0.52 ? '#1f1f1f' : '#e3e3e3';
+
+      suppressSave = false;
+      renderMarkups();
+      computeStats();
+      api.extractOutline();
+      emitSelectionState();
+    },
+
+    flushSave() {
+      if (saveTimer) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+      }
+      if (isDirty) {
+        notifyContentChangedImmediate();
+      }
+    },
+
+    setEditable(editable) {
+      isEditable = !!editable;
+      editor.setAttribute('contenteditable', isEditable && !isDrawingMode ? 'true' : 'false');
+      if (!isEditable) {
+        hideTableOverlay();
+        clearMarkupSelection();
+      }
+    },
+
+    setSuggestingMode(enabled) {
+      isSuggesting = !!enabled;
+    },
+
+    applyPageSetup(pageless, printLayout, orientation, pageColor, paperSize) {
+      document.body.classList.toggle('pageless', !!pageless);
+      document.body.classList.toggle('print-layout', !!printLayout && !pageless);
+      document.body.classList.toggle('no-print-layout', !printLayout && !pageless);
+      document.body.classList.toggle('landscape', orientation === 'LANDSCAPE');
+
+      const sz = PAPER_SIZES[(paperSize || 'LETTER').toUpperCase()] || PAPER_SIZES.LETTER;
+      const w = orientation === 'LANDSCAPE' ? sz.h : sz.w;
+      const h = orientation === 'LANDSCAPE' ? sz.w : sz.h;
+      document.documentElement.style.setProperty('--paper-width', w + 'px');
+      document.documentElement.style.setProperty('--paper-height', h + 'px');
+
+      currentPageColor = pageColor || '#ffffff';
+      api.setDarkCanvas(isDarkCanvas, currentPageColor);
+      setTimeout(renderMarkups, 60);
+    },
+
+    setDarkCanvas(isDark, pageColor) {
+      isDarkCanvas = !!isDark;
+      if (pageColor) currentPageColor = pageColor;
+      document.documentElement.classList.toggle('dark-canvas', isDarkCanvas);
+      document.body.classList.toggle('dark-canvas', isDarkCanvas);
+
+      const isDefaultWhite = !currentPageColor || currentPageColor.toLowerCase() === '#ffffff';
+      if (isDarkCanvas && isDefaultWhite) {
+        document.documentElement.style.setProperty('--page-bg', '#1e1f20');
+        document.documentElement.style.setProperty('--text-color', '#e3e3e3');
+      } else {
+        document.documentElement.style.setProperty('--page-bg', currentPageColor);
+        // Auto-contrast text for colored pages
+        const hex = currentPageColor.replace('#', '');
+        if (hex.length === 6) {
+          const r = parseInt(hex.slice(0, 2), 16);
+          const g = parseInt(hex.slice(2, 4), 16);
+          const b = parseInt(hex.slice(4, 6), 16);
+          const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+          document.documentElement.style.setProperty('--text-color', lum < 0.45 ? '#f1f3f4' : '#1f1f1f');
         }
-      } else if (document.body.classList.contains('dark-canvas')) {
-        editor.style.backgroundColor = '#000000';
-        editor.style.color = '#e3e3e3';
-      } else {
-        editor.style.backgroundColor = '#ffffff';
-        editor.style.color = '#1f1f1f';
       }
+      renderMarkups();
     },
+
     setColumns(count, showRule) {
       editor.classList.remove('cols-2', 'cols-3', 'col-rule');
       if (count === 2) editor.classList.add('cols-2');
-      if (count === 3) editor.classList.add('cols-3');
+      else if (count === 3) editor.classList.add('cols-3');
       if (showRule && count > 1) editor.classList.add('col-rule');
-      scheduleSave();
     },
+
     toggleMarkupsMode(enable) {
-      const cv = document.getElementById('gravity-markup-canvas');
-      const bar = document.getElementById('gravity-markup-bar');
-      if (!cv || !bar) return;
-      const on = (typeof enable === 'boolean') ? enable : !cv.classList.contains('drawing');
-      cv.classList.toggle('drawing', on);
-      bar.style.display = on ? 'flex' : 'none';
-      if (on) {
-        const targetW = Math.max(window.innerWidth, document.documentElement.clientWidth || 800);
-        const targetH = Math.max(window.innerHeight, document.documentElement.clientHeight || 600);
-        if (cv.width !== targetW || cv.height !== targetH) {
-          let prev = null;
-          if (cv.width > 0 && cv.height > 0) {
-            prev = document.createElement('canvas');
-            prev.width = cv.width; prev.height = cv.height;
-            prev.getContext('2d').drawImage(cv, 0, 0);
-          }
-          cv.width = targetW;
-          cv.height = targetH;
-          if (prev) cv.getContext('2d').drawImage(prev, 0, 0);
-        }
-      }
-      notifyBridge('onSmartToolResult', on ? 'Markups ON — draw with Pen, Highlighter or Eraser' : 'Markups OFF');
-    },
-    setDarkCanvas(isDark, pageColorHex) {
-      document.documentElement.classList.toggle('dark-canvas', !!isDark);
-      document.body.classList.toggle('dark-canvas', !!isDark);
-      if (pageColorHex && pageColorHex.toUpperCase() !== '#FFFFFF') {
-        editor.style.backgroundColor = pageColorHex;
-        const m = /^#?([0-9a-f]{6})$/i.exec(pageColorHex.trim());
-        if (m) {
-          const n = parseInt(m[1], 16);
-          const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-          editor.style.color = lum > 0.52 ? '#1f1f1f' : '#e3e3e3';
-        }
+      const next = typeof enable === 'boolean' ? enable : !isDrawingMode;
+      isDrawingMode = next;
+      if (isDrawingMode) {
+        markupsVisible = true;
+        clearMarkupSelection();
+        hideTableOverlay();
+        editor.blur();
+        editor.setAttribute('contenteditable', 'false');
+        markupDock.style.display = 'flex';
+        markupSubtray.style.display = 'none';
+        refreshMarkupToolbarUI();
+        populateSubtray();
       } else {
-        editor.style.backgroundColor = isDark ? '#000000' : '#ffffff';
-        editor.style.color = isDark ? '#e3e3e3' : '#1f1f1f';
+        markupDock.style.display = 'none';
+        markupSubtray.style.display = 'none';
+        editor.setAttribute('contenteditable', isEditable ? 'true' : 'false');
       }
+      renderMarkups();
     },
-    exec(cmd, val) {
-      restoreSavedSelection();
-      const sel = window.getSelection();
-      if ((cmd === 'foreColor' || cmd === 'hiliteColor') && sel && sel.isCollapsed) {
-        const prop = cmd === 'foreColor' ? 'color' : 'background-color';
-        const span = document.createElement('span');
-        span.style[cmd === 'foreColor' ? 'color' : 'backgroundColor'] = val === 'transparent' ? 'transparent' : val;
-        span.appendChild(document.createTextNode('\u200B'));
-        if (sel.rangeCount > 0) {
-          const r = sel.getRangeAt(0);
-          r.insertNode(span);
-          const nr = document.createRange();
-          nr.setStart(span.firstChild, 1);
-          nr.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(nr);
-          savedRange = nr.cloneRange();
-        }
-      } else {
-        document.execCommand(cmd, false, val !== undefined ? val : null);
-        saveCurrentSelection();
-      }
-      scheduleSave();
-      emitSelectionState();
+
+    setMarkupsVisible(visible) {
+      markupsVisible = !!visible;
+      if (!markupsVisible) clearMarkupSelection();
+      refreshMarkupToolbarUI();
+      renderMarkups();
     },
-    applyStyle(styleType) {
-      editor.focus();
-      if (styleType === 'title') {
-        document.execCommand('formatBlock', false, '<h1>');
-        const h1 = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, 'h1') : null;
-        if (h1) h1.className = 'doc-title';
-      } else if (styleType === 'subtitle') {
-        document.execCommand('formatBlock', false, '<p>');
-        const p = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, 'p') : null;
-        if (p) p.className = 'doc-subtitle';
-      } else {
-        document.execCommand('formatBlock', false, '<' + styleType + '>');
-      }
-      scheduleSave(); emitSelectionState();
-    },
-    setFontFamily(font) { editor.focus(); document.execCommand('fontName', false, font); scheduleSave(); },
-    setFontSizePt(pt) {
-      restoreSavedSelection();
-      const sel = window.getSelection();
-      if (sel && !sel.isCollapsed) {
-        document.execCommand('insertHTML', false, '<span style="font-size:' + pt + 'pt;">' + sel.toString().replace(/</g,'&lt;') + '</span>');
-      } else if (sel && sel.rangeCount > 0) {
-        const span = document.createElement('span');
-        span.style.fontSize = pt + 'pt';
-        span.appendChild(document.createTextNode('\u200B'));
-        const r = sel.getRangeAt(0);
-        r.insertNode(span);
-        const nr = document.createRange();
-        nr.setStart(span.firstChild, 1);
-        nr.collapse(true);
-        sel.removeAllRanges();
-        sel.addRange(nr);
-        savedRange = nr.cloneRange();
-      }
-      scheduleSave();
-      emitSelectionState();
-    },
-    setLineSpacing(spacing) {
-      const sel = window.getSelection();
-      const block = sel ? (getClosestTag(sel.anchorNode, 'p') || editor) : editor;
-      block.style.lineHeight = String(spacing);
-      scheduleSave();
-    },
-    togglePageBreakBefore() {
-      const sel = window.getSelection();
-      const block = sel ? (getClosestTag(sel.anchorNode, 'p') || getClosestTag(sel.anchorNode, 'h1') || getClosestTag(sel.anchorNode, 'h2')) : null;
-      if (block) { block.style.pageBreakBefore = block.style.pageBreakBefore === 'always' ? '' : 'always'; scheduleSave(); }
-    },
-    setListStyle(ordered, styleType) {
-      editor.focus();
-      document.execCommand(ordered ? 'insertOrderedList' : 'insertUnorderedList', false, null);
-      const list = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, ordered ? 'ol' : 'ul') : null;
-      if (list && styleType) list.style.listStyleType = styleType;
+
+    markupUndo() {
+      if (markupUndoStack.length === 0) return;
+      markupRedoStack.push(JSON.stringify(markupStrokes));
+      try {
+        markupStrokes = JSON.parse(markupUndoStack.pop());
+      } catch (_) {}
+      clearMarkupSelection();
+      renderMarkups();
       scheduleSave();
     },
 
-    insertWikiLink(docId, docTitle) {
-      editor.focus();
-      const sel = window.getSelection();
-      if (sel && sel.anchorNode && sel.anchorNode.nodeType === 3) {
-        const val = sel.anchorNode.nodeValue || '';
-        const off = sel.anchorOffset;
-        if (val.slice(Math.max(0, off - 2), off) === '[[') {
-          document.execCommand('delete', false, null);
-          document.execCommand('delete', false, null);
-        }
-      }
-      document.execCommand('insertHTML', false, '<a class="gravity-wikilink" href="gravity://doc/' + docId + '">[[' + docTitle.replace(/</g,'&lt;') + ']]</a>&nbsp;');
+    markupRedo() {
+      if (markupRedoStack.length === 0) return;
+      markupUndoStack.push(JSON.stringify(markupStrokes));
+      try {
+        markupStrokes = JSON.parse(markupRedoStack.pop());
+      } catch (_) {}
+      clearMarkupSelection();
+      renderMarkups();
       scheduleSave();
     },
-    consumeSlashChar() {
+
+    exec(cmd, value) {
+      restoreSelection();
+      editor.focus();
+      try {
+        if (cmd === 'hiliteColor' && value === 'transparent') {
+          document.execCommand('hiliteColor', false, 'transparent');
+        } else if (value !== undefined && value !== null) {
+          document.execCommand(cmd, false, value);
+        } else {
+          document.execCommand(cmd, false, null);
+        }
+      } catch (_) {}
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    applyStyle(style) {
+      restoreSelection();
+      editor.focus();
+      const map = {
+        normal: 'p',
+        title: 'h1',
+        subtitle: 'p',
+        h1: 'h1',
+        h2: 'h2',
+        h3: 'h3',
+        h4: 'h4',
+        h5: 'h5',
+        h6: 'h6'
+      };
+      const tag = map[style] || 'p';
+      try { document.execCommand('formatBlock', false, '<' + tag + '>'); } catch (_) {}
+      const blk = getCurrentBlock();
+      if (blk) {
+        blk.classList.remove('doc-title', 'doc-subtitle');
+        if (style === 'title') blk.classList.add('doc-title');
+        if (style === 'subtitle') blk.classList.add('doc-subtitle');
+      }
+      scheduleSave();
+      api.extractOutline();
+      emitSelectionState();
+    },
+
+    setFontFamily(font) {
+      restoreSelection();
+      editor.focus();
+      try { document.execCommand('fontName', false, font); } catch (_) {}
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    setFontSizePt(pt) {
+      restoreSelection();
       editor.focus();
       const sel = window.getSelection();
-      if (sel && sel.anchorNode && sel.anchorNode.nodeType === 3) {
-        const val = sel.anchorNode.nodeValue || '';
-        const off = sel.anchorOffset;
-        if (off > 0 && val[off - 1] === '/') {
-          document.execCommand('delete', false, null);
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+        const range = sel.getRangeAt(0);
+        const span = document.createElement('span');
+        span.style.fontSize = pt + 'pt';
+        try {
+          range.surroundContents(span);
+        } catch (_) {
+          const frag = range.extractContents();
+          span.appendChild(frag);
+          range.insertNode(span);
         }
+      } else {
+        const blk = getCurrentBlock();
+        if (blk) blk.style.fontSize = pt + 'pt';
+      }
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    setLineSpacing(spacing) {
+      restoreSelection();
+      const blk = getCurrentBlock();
+      if (blk) {
+        blk.style.lineHeight = String(spacing);
+        scheduleSave();
       }
     },
-    insertChecklist() { editor.focus(); document.execCommand('insertHTML', false, '<ul class="gravity-checklist"><li><input type="checkbox"><span>Checklist item</span></li></ul><p><br></p>'); scheduleSave(); },
+
+    togglePageBreakBefore() {
+      restoreSelection();
+      const blk = getCurrentBlock();
+      if (blk) {
+        const cur = blk.style.pageBreakBefore === 'always';
+        blk.style.pageBreakBefore = cur ? '' : 'always';
+        scheduleSave();
+      }
+    },
+
+    setListStyle(ordered, styleType) {
+      restoreSelection();
+      editor.focus();
+      const cmd = ordered ? 'insertOrderedList' : 'insertUnorderedList';
+      try { document.execCommand(cmd, false, null); } catch (_) {}
+      const sel = window.getSelection();
+      const list = sel && sel.anchorNode ? getClosestElement(sel.anchorNode, 'ul, ol') : null;
+      if (list && styleType) {
+        list.style.listStyleType = styleType;
+      }
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    insertChecklist() {
+      restoreSelection();
+      editor.focus();
+      const html = '<ul class="gravity-checklist"><li><input type="checkbox" /><span>&nbsp;</span></li></ul>';
+      try { document.execCommand('insertHTML', false, html); } catch (_) {}
+      scheduleSave();
+      emitSelectionState();
+    },
+
     insertLink(text, url) {
+      restoreSelection();
       editor.focus();
-      const safeUrl = /^(https?:\/\/|mailto:)/.test(url) ? url : 'https://' + url;
-      document.execCommand('insertHTML', false, '<a href="' + safeUrl.replace(/"/g, '&quot;') + '">' + (text || safeUrl) + '</a>&nbsp;');
+      const safeUrl = String(url || '').replace(/"/g, '&quot;');
+      const safeText = String(text || url || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const html = `<a href="${safeUrl}" target="_blank" rel="noopener">${safeText}</a>&nbsp;`;
+      try { document.execCommand('insertHTML', false, html); } catch (_) {}
       scheduleSave();
+      emitSelectionState();
     },
-    insertImage(src) { restoreSavedSelection(); document.execCommand('insertHTML', false, '<p><img src="' + src + '" style="width:85%;" /></p><p><br></p>'); scheduleSave(); },
+
+    insertImage(dataUrl) {
+      restoreSelection();
+      editor.focus();
+      const html = `<img src="${dataUrl}" alt="Image" style="max-width:100%;height:auto;" /><p><br></p>`;
+      try { document.execCommand('insertHTML', false, html); } catch (_) {}
+      scheduleSave();
+      emitSelectionState();
+    },
+
     insertTable(rows, cols) {
-      restoreSavedSelection();
-      let html = '<table>';
-      for (let r = 0; r < rows; r++) { html += '<tr>'; for (let c = 0; c < cols; c++) html += '<td><br></td>'; html += '</tr>'; }
-      html += '</table><p><br></p>';
-      document.execCommand('insertHTML', false, html);
-      scheduleSave();
-    },
-    addTableRow() {
-      const tr = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, 'tr') : null;
-      if (!tr) return;
-      const newTr = tr.cloneNode(true);
-      newTr.querySelectorAll('td,th').forEach(cell => cell.innerHTML = '<br>');
-      tr.parentElement.insertBefore(newTr, tr.nextSibling);
-      scheduleSave();
-    },
-    addTableCol() {
-      const table = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, 'table') : null;
-      if (!table) return;
-      table.querySelectorAll('tr').forEach(tr => { const td = document.createElement('td'); td.innerHTML = '<br>'; tr.appendChild(td); });
-      scheduleSave();
-    },
-    deleteTableRow() { const tr = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, 'tr') : null; if (tr) { tr.remove(); scheduleSave(); } },
-    deleteTableCol() {
-      const td = window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null;
-      const table = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, 'table') : null;
-      if (!td || !table) return;
-      const colIdx = td.cellIndex;
-      table.querySelectorAll('tr').forEach(tr => { if (tr.cells[colIdx]) tr.deleteCell(colIdx); });
-      scheduleSave();
-    },
-    deleteTable() { const t = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, 'table') : null; if (t) { t.remove(); scheduleSave(); } },
-    adjustRowHeight(deltaPx) {
-      const tr = window.getSelection() ? getClosestTag(window.getSelection().anchorNode, 'tr') : null;
-      if (!tr) return;
-      tr.style.height = Math.max(24, parseInt(tr.style.height || '32', 10) + deltaPx) + 'px';
-      scheduleSave();
-    },
-    insertRowRelative(dir) {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
-      const tr = cell ? cell.parentElement : null;
-      if (!tr) return;
-      const newTr = tr.cloneNode(true);
-      newTr.querySelectorAll('td,th').forEach(c => { c.innerHTML = '<br>'; c.removeAttribute('colspan'); c.removeAttribute('rowspan'); });
-      tr.parentElement.insertBefore(newTr, dir < 0 ? tr : tr.nextSibling);
-      scheduleSave(); updateTableHandles();
-    },
-    insertColRelative(dir) {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
-      const table = cell ? getClosestTag(cell, 'table') : null;
-      if (!cell || !table) return;
-      const idx = cell.cellIndex;
-      table.querySelectorAll('tr').forEach(tr => {
-        const ref = tr.cells[idx] || null;
-        const td = document.createElement(ref && ref.tagName === 'TH' ? 'th' : 'td');
-        td.innerHTML = '<br>';
-        if (dir < 0 && ref) tr.insertBefore(td, ref);
-        else if (ref && ref.nextSibling) tr.insertBefore(td, ref.nextSibling);
-        else tr.appendChild(td);
-      });
-      scheduleSave(); updateTableHandles();
-    },
-    mergeCellRight() {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
-      if (!cell || !cell.nextElementSibling) { notifyBridge('onSmartToolResult', 'No cell on the right to merge'); return; }
-      const next = cell.nextElementSibling;
-      const c1 = parseInt(cell.getAttribute('colspan') || '1', 10);
-      const c2 = parseInt(next.getAttribute('colspan') || '1', 10);
-      const nextText = (next.innerText || '').trim();
-      if (nextText) cell.innerHTML += ' ' + next.innerHTML;
-      cell.setAttribute('colspan', String(c1 + c2));
-      next.remove();
-      scheduleSave(); updateTableHandles();
-    },
-    mergeCellDown() {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
-      if (!cell) return;
-      const tr = cell.parentElement;
-      const nextTr = tr ? tr.nextElementSibling : null;
-      const below = nextTr ? nextTr.cells[cell.cellIndex] : null;
-      if (!below) { notifyBridge('onSmartToolResult', 'No cell below to merge'); return; }
-      const r1 = parseInt(cell.getAttribute('rowspan') || '1', 10);
-      const r2 = parseInt(below.getAttribute('rowspan') || '1', 10);
-      const belowText = (below.innerText || '').trim();
-      if (belowText) cell.innerHTML += '<br>' + below.innerHTML;
-      cell.setAttribute('rowspan', String(r1 + r2));
-      below.remove();
-      scheduleSave(); updateTableHandles();
-    },
-    unmergeCell() {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
-      if (!cell) return;
-      const cs = parseInt(cell.getAttribute('colspan') || '1', 10);
-      const rs = parseInt(cell.getAttribute('rowspan') || '1', 10);
-      if (cs <= 1 && rs <= 1) { notifyBridge('onSmartToolResult', 'Cell is not merged'); return; }
-      cell.removeAttribute('colspan');
-      cell.removeAttribute('rowspan');
-      for (let i = 1; i < cs; i++) {
-        const td = document.createElement('td');
-        td.innerHTML = '<br>';
-        cell.parentElement.insertBefore(td, cell.nextSibling);
+      restoreSelection();
+      editor.focus();
+      const r = Math.max(1, Math.min(20, rows || 3));
+      const c = Math.max(1, Math.min(12, cols || 3));
+      let html = '<table><tbody>';
+      for (let i = 0; i < r; i++) {
+        html += '<tr>';
+        for (let j = 0; j < c; j++) html += '<td><br></td>';
+        html += '</tr>';
       }
-      if (rs > 1) {
-        let row = cell.parentElement.nextElementSibling;
-        for (let r = 1; r < rs && row; r++) {
-          for (let c = 0; c < cs; c++) {
-            const td = document.createElement('td');
-            td.innerHTML = '<br>';
-            row.insertBefore(td, row.cells[cell.cellIndex] || null);
-          }
-          row = row.nextElementSibling;
+      html += '</tbody></table><p><br></p>';
+      try { document.execCommand('insertHTML', false, html); } catch (_) {}
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    insertRowRelative(dir) {
+      const cell = getActiveCell();
+      if (!cell) return;
+      const row = cell.parentElement;
+      const table = cell.closest('table');
+      if (!table || !row) return;
+      const targetIdx = dir < 0 ? row.rowIndex : row.rowIndex + 1;
+      const newRow = table.insertRow(targetIdx);
+      const colCount = table.rows[0] ? table.rows[0].cells.length : row.cells.length;
+      for (let i = 0; i < colCount; i++) {
+        const td = newRow.insertCell(-1);
+        td.innerHTML = '<br>';
+      }
+      renderTableOverlay(table, cell);
+      scheduleSave();
+    },
+
+    addTableRow() { api.insertRowRelative(1); },
+
+    insertColRelative(dir) {
+      const cell = getActiveCell();
+      if (!cell) return;
+      const table = cell.closest('table');
+      if (!table) return;
+      const targetIdx = dir < 0 ? cell.cellIndex : cell.cellIndex + 1;
+      Array.from(table.rows).forEach(r => {
+        const td = r.insertCell(Math.min(targetIdx, r.cells.length));
+        td.innerHTML = '<br>';
+      });
+      renderTableOverlay(table, cell);
+      scheduleSave();
+    },
+
+    addTableCol() { api.insertColRelative(1); },
+
+    deleteTableRow() {
+      const cell = getActiveCell();
+      if (!cell) return;
+      const table = cell.closest('table');
+      const row = cell.parentElement;
+      if (!table || !row) return;
+      if (table.rows.length <= 1) {
+        api.deleteTable();
+        return;
+      }
+      table.deleteRow(row.rowIndex);
+      activeTableCell = table.rows[0] && table.rows[0].cells[0] ? table.rows[0].cells[0] : null;
+      if (activeTableCell) renderTableOverlay(table, activeTableCell);
+      else hideTableOverlay();
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    deleteTableCol() {
+      const cell = getActiveCell();
+      if (!cell) return;
+      const table = cell.closest('table');
+      if (!table) return;
+      const idx = cell.cellIndex;
+      if (table.rows[0] && table.rows[0].cells.length <= 1) {
+        api.deleteTable();
+        return;
+      }
+      Array.from(table.rows).forEach(r => {
+        if (idx < r.cells.length) r.deleteCell(idx);
+      });
+      activeTableCell = table.rows[0] && table.rows[0].cells[0] ? table.rows[0].cells[0] : null;
+      if (activeTableCell) renderTableOverlay(table, activeTableCell);
+      else hideTableOverlay();
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    deleteTable() {
+      const cell = getActiveCell();
+      const table = cell ? cell.closest('table') : null;
+      if (!table) return;
+      table.remove();
+      activeTableCell = null;
+      hideTableOverlay();
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    adjustRowHeight(deltaPx) {
+      const cell = getActiveCell();
+      if (!cell) return;
+      const row = cell.parentElement;
+      const cur = row.getBoundingClientRect().height || 32;
+      row.style.height = Math.max(24, Math.round(cur + deltaPx)) + 'px';
+      renderTableOverlay(cell.closest('table'), cell);
+      scheduleSave();
+    },
+
+    adjustColWidth(deltaPx) {
+      const cell = getActiveCell();
+      if (!cell) return;
+      const cur = cell.getBoundingClientRect().width || 80;
+      cell.style.width = Math.max(40, Math.round(cur + deltaPx)) + 'px';
+      renderTableOverlay(cell.closest('table'), cell);
+      scheduleSave();
+    },
+
+    distributeColumns() {
+      const cell = getActiveCell();
+      const table = cell ? cell.closest('table') : null;
+      if (!table || !table.rows[0]) return;
+      const pct = (100 / table.rows[0].cells.length).toFixed(2) + '%';
+      Array.from(table.rows).forEach(r => {
+        Array.from(r.cells).forEach(c => { c.style.width = pct; });
+      });
+      renderTableOverlay(table, cell);
+      scheduleSave();
+    },
+
+    mergeCellRight() {
+      const cell = getActiveCell();
+      if (!cell || !cell.nextElementSibling) return;
+      const next = cell.nextElementSibling;
+      cell.colSpan = (cell.colSpan || 1) + (next.colSpan || 1);
+      if (next.innerHTML && next.innerHTML !== '<br>') {
+        cell.innerHTML += ' ' + next.innerHTML;
+      }
+      next.remove();
+      renderTableOverlay(cell.closest('table'), cell);
+      scheduleSave();
+    },
+
+    mergeCellDown() {
+      const cell = getActiveCell();
+      if (!cell) return;
+      const row = cell.parentElement;
+      const table = cell.closest('table');
+      if (!table || !row || row.rowIndex + 1 >= table.rows.length) return;
+      const belowRow = table.rows[row.rowIndex + 1];
+      const belowCell = belowRow.cells[cell.cellIndex];
+      if (!belowCell) return;
+      cell.rowSpan = (cell.rowSpan || 1) + (belowCell.rowSpan || 1);
+      if (belowCell.innerHTML && belowCell.innerHTML !== '<br>') {
+        cell.innerHTML += '<br>' + belowCell.innerHTML;
+      }
+      belowCell.remove();
+      renderTableOverlay(table, cell);
+      scheduleSave();
+    },
+
+    unmergeCell() {
+      const cell = getActiveCell();
+      if (!cell) return;
+      const row = cell.parentElement;
+      const cs = cell.colSpan || 1;
+      if (cs > 1) {
+        cell.colSpan = 1;
+        for (let i = 1; i < cs; i++) {
+          const td = document.createElement('td');
+          td.innerHTML = '<br>';
+          row.insertBefore(td, cell.nextSibling);
         }
       }
-      scheduleSave(); updateTableHandles();
+      cell.rowSpan = 1;
+      renderTableOverlay(cell.closest('table'), cell);
+      scheduleSave();
     },
-    adjustColWidth(deltaPx) {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
-      const table = cell ? getClosestTag(cell, 'table') : null;
-      if (!cell || !table) return;
-      const idx = cell.cellIndex;
-      const curW = cell.getBoundingClientRect().width || 100;
-      const nextW = Math.max(48, Math.round(curW + deltaPx));
-      table.querySelectorAll('tr').forEach(tr => {
-        if (tr.cells[idx]) tr.cells[idx].style.width = nextW + 'px';
-      });
-      scheduleSave(); updateTableHandles();
-    },
-    distributeColumns() {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
-      const table = cell ? getClosestTag(cell, 'table') : null;
-      if (!table) return;
-      table.querySelectorAll('td,th').forEach(c => c.style.width = '');
-      scheduleSave(); updateTableHandles();
-    },
+
     setCellBgColor(hex) {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
+      const cell = getActiveCell();
       if (!cell) return;
       cell.style.backgroundColor = hex === 'transparent' ? '' : hex;
       scheduleSave();
     },
+
     setTableBorder(colorHex, widthPx) {
-      const cell = activeTableCell || (window.getSelection() ? (getClosestTag(window.getSelection().anchorNode, 'td') || getClosestTag(window.getSelection().anchorNode, 'th')) : null);
-      const table = cell ? getClosestTag(cell, 'table') : null;
+      const cell = getActiveCell();
+      const table = cell ? cell.closest('table') : null;
       if (!table) return;
-      table.querySelectorAll('td,th').forEach(c => {
-        c.style.borderWidth = widthPx + 'px';
-        c.style.borderStyle = widthPx > 0 ? 'solid' : 'none';
-        if (colorHex) c.style.borderColor = colorHex;
-      });
+      const b = `${Math.max(0, widthPx)}px solid ${colorHex}`;
+      table.querySelectorAll('td, th').forEach(c => { c.style.border = b; });
       scheduleSave();
     },
 
     styleImage(borderColor, borderWidthPx, borderStyle, widthPct) {
-      if (!selectedImg) return;
-      if (borderColor) selectedImg.style.borderColor = borderColor;
-      if (borderWidthPx !== null && borderWidthPx !== undefined) {
-        selectedImg.style.borderWidth = borderWidthPx + 'px';
-        selectedImg.style.borderStyle = borderWidthPx > 0 ? (borderStyle || 'solid') : 'none';
+      if (!activeImage || !editor.contains(activeImage)) return;
+      activeImage.style.border = borderWidthPx > 0 ? `${borderWidthPx}px ${borderStyle || 'solid'} ${borderColor}` : 'none';
+      if (widthPct && widthPct > 0) {
+        activeImage.style.width = Math.min(100, Math.max(10, widthPct)) + '%';
       }
-      if (widthPct) selectedImg.style.width = widthPct + '%';
       scheduleSave();
     },
-    resetImage() { if (!selectedImg) return; selectedImg.style.border = 'none'; selectedImg.style.width = '85%'; scheduleSave(); },
-    deleteImage() { if (!selectedImg) return; selectedImg.remove(); selectedImg = null; scheduleSave(); emitSelectionState(); },
-    insertHorizontalLine() { editor.focus(); document.execCommand('insertHTML', false, '<hr><p><br></p>'); scheduleSave(); },
-    insertPageBreak() { editor.focus(); document.execCommand('insertHTML', false, '<div class="gravity-page-break" contenteditable="false"></div><p><br></p>'); scheduleSave(); },
+
+    resetImage() {
+      if (!activeImage || !editor.contains(activeImage)) return;
+      activeImage.style.border = '';
+      activeImage.style.width = '';
+      scheduleSave();
+    },
+
+    deleteImage() {
+      if (!activeImage || !editor.contains(activeImage)) return;
+      activeImage.remove();
+      activeImage = null;
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    insertHorizontalLine() {
+      restoreSelection();
+      editor.focus();
+      try { document.execCommand('insertHTML', false, '<hr /><p><br></p>'); } catch (_) {}
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    insertPageBreak() {
+      restoreSelection();
+      editor.focus();
+      try {
+        document.execCommand('insertHTML', false, '<div class="gravity-page-break" contenteditable="false">&nbsp;</div><p><br></p>');
+      } catch (_) {}
+      scheduleSave();
+      emitSelectionState();
+    },
+
     insertPageNumber(position) {
-      const ex = editor.querySelector('.gravity-page-num'); if (ex) ex.remove();
-      const div = document.createElement('div'); div.className = 'gravity-page-num'; div.setAttribute('contenteditable', 'false'); div.textContent = 'Page 1';
-      if (position === 'top') editor.prepend(div); else editor.append(div);
+      editor.querySelectorAll('.gravity-page-num').forEach(n => n.remove());
+      const div = document.createElement('div');
+      div.className = 'gravity-page-num';
+      div.setAttribute('contenteditable', 'false');
+      div.textContent = '1';
+      if (position === 'top') editor.insertBefore(div, editor.firstChild);
+      else editor.appendChild(div);
       scheduleSave();
     },
-    insertFootnote(noteText) {
-      footnoteCounter++;
-      restoreSavedSelection();
-      document.execCommand('insertHTML', false, '<sup class="gravity-footnote-ref">[' + footnoteCounter + ']</sup>');
-      let box = editor.querySelector('.gravity-footnotes');
-      if (!box) { box = document.createElement('div'); box.className = 'gravity-footnotes'; editor.appendChild(box); }
-      const p = document.createElement('p'); p.textContent = '[' + footnoteCounter + '] ' + (noteText || 'Footnote text');
-      box.appendChild(p); scheduleSave();
+
+    insertFootnote(text) {
+      restoreSelection();
+      editor.focus();
+      let notes = editor.querySelector('.gravity-footnotes');
+      if (!notes) {
+        notes = document.createElement('div');
+        notes.className = 'gravity-footnotes';
+        editor.appendChild(notes);
+      }
+      const num = notes.querySelectorAll('p').length + 1;
+      try {
+        document.execCommand('insertHTML', false, `<sup class="gravity-footnote-ref">[${num}]</sup>`);
+      } catch (_) {}
+      const p = document.createElement('p');
+      p.textContent = `${num}. ${text}`;
+      notes.appendChild(p);
+      scheduleSave();
     },
-    insertDropdownChip(label, colorHex) { restoreSavedSelection(); document.execCommand('insertHTML', false, '<span class="gravity-chip" style="background:' + (colorHex || '#1a73e8') + ';">' + label + ' &#9662;</span>&nbsp;'); scheduleSave(); },
+
+    insertDropdownChip(label, colorHex) {
+      restoreSelection();
+      editor.focus();
+      const safe = String(label || 'Status').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const bg = colorHex || '#1a73e8';
+      const html = `<span class="gravity-chip" contenteditable="false" style="background:${bg}">${safe} &#9662;</span>&nbsp;`;
+      try { document.execCommand('insertHTML', false, html); } catch (_) {}
+      scheduleSave();
+    },
+
     extractOutline() {
       const items = [];
-      editor.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((h, idx) => {
-        if (!h.id) h.id = 'g-head-' + idx;
-        const txt = (h.innerText || '').trim();
-        if (txt) items.push({ id: h.id, level: parseInt(h.tagName.substring(1), 10), text: txt });
+      let idx = 0;
+      editor.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(h => {
+        const text = (h.textContent || '').trim();
+        if (!text) return;
+        if (!h.id) h.id = 'gh_' + (++idx);
+        const level = h.classList.contains('doc-title') ? 0 : parseInt(h.tagName.slice(1), 10);
+        items.push({ id: h.id, level, text });
       });
-      notifyBridge('onOutlineReady', JSON.stringify(items));
+      const b = bridge();
+      if (b && b.onOutlineReady) b.onOutlineReady(JSON.stringify(items));
     },
-    scrollToHeading(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); },
+
+    scrollToHeading(id) {
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+
     clearFind() {
-      findMarks.forEach(m => { if (m.parentNode) m.replaceWith(document.createTextNode(m.textContent)); });
-      findMarks = []; findIdx = -1; editor.normalize();
-      notifyBridge('onFindResults', JSON.stringify({ total: 0, current: 0 }));
-    },
-    findText(query) {
-      this.clearFind();
-      if (!query) return;
-      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);
-      const nodes = []; let n; while ((n = walker.nextNode())) nodes.push(n);
-      const qLower = query.toLowerCase();
-      nodes.forEach(textNode => {
-        const val = textNode.nodeValue, lower = val.toLowerCase();
-        if (!lower.includes(qLower)) return;
-        const frag = document.createDocumentFragment(); let start = 0, pos;
-        while ((pos = lower.indexOf(qLower, start)) !== -1) {
-          if (pos > start) frag.appendChild(document.createTextNode(val.slice(start, pos)));
-          const mark = document.createElement('mark'); mark.className = 'gravity-find'; mark.textContent = val.slice(pos, pos + query.length);
-          frag.appendChild(mark); findMarks.push(mark); start = pos + query.length;
-        }
-        if (start < val.length) frag.appendChild(document.createTextNode(val.slice(start)));
-        textNode.parentNode.replaceChild(frag, textNode);
+      editor.querySelectorAll('mark.gravity-find').forEach(m => {
+        const t = document.createTextNode(m.textContent || '');
+        m.parentNode && m.parentNode.replaceChild(t, m);
       });
-      if (findMarks.length > 0) { findIdx = 0; findMarks[0].classList.add('active'); findMarks[0].scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-      notifyBridge('onFindResults', JSON.stringify({ total: findMarks.length, current: findMarks.length ? 1 : 0 }));
+      editor.normalize();
+      findMatches = [];
+      findIndex = -1;
+      const b = bridge();
+      if (b && b.onFindResults) b.onFindResults(JSON.stringify({ total: 0, current: 0 }));
     },
-    findStep(delta) {
-      if (!findMarks.length) return;
-      findMarks[findIdx].classList.remove('active');
-      findIdx = (findIdx + delta + findMarks.length) % findMarks.length;
-      findMarks[findIdx].classList.add('active');
-      findMarks[findIdx].scrollIntoView({ behavior: 'smooth', block: 'center' });
-      notifyBridge('onFindResults', JSON.stringify({ total: findMarks.length, current: findIdx + 1 }));
+
+    findText(query) {
+      api.clearFind();
+      const q = String(query || '').trim();
+      if (!q) return;
+      const qLower = q.toLowerCase();
+      const walker = document.createTreeWalker(editor, NodeFilter.SHOW_TEXT, null);
+      const nodes = [];
+      let n;
+      while ((n = walker.nextNode())) {
+        if (n.parentElement && n.parentElement.closest('.gravity-markups-data')) continue;
+        if ((n.nodeValue || '').toLowerCase().includes(qLower)) nodes.push(n);
+      }
+      nodes.forEach(node => {
+        const text = node.nodeValue || '';
+        const lower = text.toLowerCase();
+        const frag = document.createDocumentFragment();
+        let last = 0;
+        let pos = lower.indexOf(qLower, last);
+        while (pos !== -1) {
+          if (pos > last) frag.appendChild(document.createTextNode(text.slice(last, pos)));
+          const mark = document.createElement('mark');
+          mark.className = 'gravity-find';
+          mark.textContent = text.slice(pos, pos + q.length);
+          frag.appendChild(mark);
+          findMatches.push(mark);
+          last = pos + q.length;
+          pos = lower.indexOf(qLower, last);
+        }
+        if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+        node.parentNode && node.parentNode.replaceChild(frag, node);
+      });
+
+      if (findMatches.length > 0) {
+        findIndex = 0;
+        findMatches[0].classList.add('active');
+        findMatches[0].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      const b = bridge();
+      if (b && b.onFindResults) {
+        b.onFindResults(JSON.stringify({ total: findMatches.length, current: findMatches.length ? 1 : 0 }));
+      }
     },
+
+    findStep(dir) {
+      if (findMatches.length === 0) return;
+      findMatches[findIndex] && findMatches[findIndex].classList.remove('active');
+      findIndex = (findIndex + dir + findMatches.length) % findMatches.length;
+      const cur = findMatches[findIndex];
+      cur.classList.add('active');
+      cur.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const b = bridge();
+      if (b && b.onFindResults) {
+        b.onFindResults(JSON.stringify({ total: findMatches.length, current: findIndex + 1 }));
+      }
+    },
+
     replaceCurrent(replacement) {
-      if (!findMarks.length || findIdx < 0) return;
-      findMarks[findIdx].replaceWith(document.createTextNode(replacement));
-      findMarks.splice(findIdx, 1);
-      if (findMarks.length > 0) { findIdx = findIdx % findMarks.length; findMarks[findIdx].classList.add('active'); } else findIdx = -1;
-      scheduleSave();
-      notifyBridge('onFindResults', JSON.stringify({ total: findMarks.length, current: findMarks.length ? findIdx + 1 : 0 }));
-    },
-    replaceAll(query, replacement) {
-      this.findText(query);
-      findMarks.forEach(m => m.replaceWith(document.createTextNode(replacement)));
-      findMarks = []; findIdx = -1; editor.normalize(); scheduleSave();
-      notifyBridge('onFindResults', JSON.stringify({ total: 0, current: 0 }));
-    },
-
-    // --- GRAVITY SMART TOOLS (STEP 5) ---
-    convertAllLatex() {
-      const count = window.GravityLatex ? window.GravityLatex.convertAllInElement(editor) : 0;
-      scheduleSave();
-      notifyBridge('onSmartToolResult', count > 0
-        ? `Converted ${count} LaTeX equation(s) into textbook format`
-        : 'No LaTeX formulas found in document');
-    },
-    revertAllLatex() {
-      const count = window.GravityLatex ? window.GravityLatex.revertAllInElement(editor) : 0;
-      scheduleSave();
-      notifyBridge('onSmartToolResult', count > 0
-        ? `Reverted ${count} equation(s) back to raw LaTeX`
-        : 'No rendered equations to revert');
-    },
-    insertOrUpdateLatex(id, rawLatex, isDisplay) {
-      if (!window.GravityLatex || !rawLatex.trim()) return;
-      const html = window.GravityLatex.buildEquationSpan(rawLatex.trim(), !!isDisplay);
-      if (id) {
-        const existing = editor.querySelector('[data-glx-id="' + id + '"]');
-        if (existing) {
-          const temp = document.createElement('span');
-          temp.innerHTML = html;
-          existing.replaceWith(temp.firstChild);
-          scheduleSave();
-          return;
-        }
-      }
-      editor.focus();
-      document.execCommand('insertHTML', false, html + '&nbsp;');
-      scheduleSave();
-    },
-    autoFormatDocument() {
-      if (!window.GravityAutoFormat) return;
-      const st = window.GravityAutoFormat.autoFormatElement(editor);
-      scheduleSave();
-      const parts = [];
-      if (st.headings) parts.push(`${st.headings} heading(s)`);
-      if (st.tables) parts.push(`${st.tables} table(s)`);
-      if (st.formulas) parts.push(`${st.formulas} formula(s)`);
-      if (st.diagrams) parts.push(`${st.diagrams} diagram(s)`);
-      if (st.boxes) parts.push(`${st.boxes} study box(es)`);
-      if (st.codeBlocks) parts.push(`${st.codeBlocks} code block(s)`);
-      if (st.lists) parts.push(`${st.lists} list(s)`);
-      if (st.callouts) parts.push(`${st.callouts} callout(s)`);
-      if (st.typos) parts.push(`${st.typos} typo/acronym fix(es)`);
-      notifyBridge('onSmartToolResult', parts.length > 0
-        ? 'Auto-Formatted: ' + parts.join(', ')
-        : 'Text is already clean — no extra structures detected');
-    },
-    magicCleanAndLatex() {
-      const st = window.GravityAutoFormat ? window.GravityAutoFormat.autoFormatElement(editor) : { headings:0, tables:0, codeBlocks:0, lists:0, callouts:0, formulas:0, diagrams:0, typos:0, boxes:0 };
-      const eq = window.GravityLatex ? window.GravityLatex.convertAllInElement(editor) : 0;
-      scheduleSave();
-      const totalStruct = (st.headings||0) + (st.tables||0) + (st.codeBlocks||0) + (st.lists||0) + (st.callouts||0) + (st.diagrams||0) + (st.boxes||0) + (st.typos||0);
-      const totalEq = eq + (st.formulas||0);
-      notifyBridge('onSmartToolResult', `Magic Clean done: ${totalStruct} structure/fix(es), ${totalEq} LaTeX equation(s) converted`);
-    },
-    insertCodeDiagram(code, langHint, includeMermaid) {
-      if (!window.GravityDiagram || !code.trim()) return;
-      const res = window.GravityDiagram.buildDiagramBlock(code, langHint, !!includeMermaid);
-      editor.focus();
-      document.execCommand('insertHTML', false, res.html);
-      scheduleSave();
-      notifyBridge('onSmartToolResult', `Diagram generated: ${res.lang} (${res.nodeCount} nodes)`);
-    },
-    renderDesignCode(rawCode, replaceDoc) {
-      if (!rawCode || !rawCode.trim()) return;
-      let code = rawCode.trim();
-      // Unwrap markdown code fences if copied directly from an LLM (```html ... ``` or ```svg ... ```)
-      const fence = code.match(/^```[a-zA-Z0-9_-]*\s*\n([\s\S]*?)\n```$/);
-      if (fence) code = fence[1].trim();
-
-      // If user pasted raw Mermaid graph TD / flowchart syntax directly, render offline SVG
-      if (/^(graph|flowchart)\s+(TD|TB|LR)/i.test(code) && window.GravityDiagram) {
-        const lines = code.split('\n').slice(1);
-        const nodes = [];
-        const edges = [];
-        const seen = new Set();
-        lines.forEach(l => {
-          const m = l.trim().match(/^([A-Za-z0-9_]+)(?:\[\"?([^\]"]+)\"?\]|\(\[?\"?([^\)\]"]+)\"?\]?\)|\{\{?\"?([^\}"]+)\"?\}?\})?\s*-->\s*(?:\|([^|]+)\|\s*)?([A-Za-z0-9_]+)(?:\[\"?([^\]"]+)\"?\]|\(\[?\"?([^\)\]"]+)\"?\]?\)|\{\{?\"?([^\}"]+)\"?\}?\})?/);
-          if (m) {
-            const id1 = m[1], lbl1 = m[2] || m[3] || m[4] || id1;
-            const edgeLbl = m[5] || '';
-            const id2 = m[6], lbl2 = m[7] || m[8] || m[9] || id2;
-            if (!seen.has(id1)) { seen.add(id1); nodes.push({ id: id1, type: m[4] ? 'cond' : (m[3] ? 'start' : 'process'), label: lbl1 }); }
-            if (!seen.has(id2)) { seen.add(id2); nodes.push({ id: id2, type: m[9] ? 'cond' : (m[8] ? 'end' : 'process'), label: lbl2 }); }
-            edges.push({ from: id1, to: id2, label: edgeLbl });
-          }
-        });
-        if (nodes.length > 0) {
-          const svg = window.GravityDiagram.renderSvgFlowchart({ lang: 'Mermaid', nodes, edges });
-          const block = '<div class="gravity-diagram-card" contenteditable="false"><div class="gravity-diagram-head">Rendered Diagram (' + nodes.length + ' nodes)</div>' + svg + '</div><p><br></p>';
-          if (replaceDoc) editor.innerHTML = block;
-          else { editor.focus(); document.execCommand('insertHTML', false, block); }
-          scheduleSave();
-          notifyBridge('onSmartToolResult', 'Rendered Mermaid diagram (' + nodes.length + ' nodes)');
-          return;
-        }
-      }
-
-      // Extract <style> blocks + <body> if a full HTML page was pasted, and scope CSS to this block only
-      const scopeClass = 'g-scope-' + Math.random().toString(36).slice(2, 8);
-      function scopeCss(cssText, scopeSel) {
-        return cssText.replace(/(^|[}\s])([^{}@]+)\{/g, (match, lead, selectors) => {
-          const trimmedSel = selectors.trim();
-          if (!trimmedSel || trimmedSel.startsWith('@') || /^(from|to|\d+%)$/.test(trimmedSel)) return match;
-          const scoped = trimmedSel.split(',').map(sel => {
-            const c = sel.trim();
-            if (!c) return c;
-            if (/^(html|body|:root)\b/i.test(c)) return c.replace(/^(html|body|:root)\b/i, scopeSel);
-            return scopeSel + ' ' + c;
-          }).join(', ');
-          return lead + scoped + ' {';
-        });
-      }
-      let styles = '';
-      const styleMatches = code.match(/<style[^>]*>([\s\S]*?)<\/style>/gi);
-      if (styleMatches) {
-        styles = styleMatches.map(tag => {
-          const inner = tag.replace(/<\/?style[^>]*>/gi, '');
-          return '<style>' + scopeCss(inner, '.' + scopeClass) + '</style>';
-        }).join('\n');
-      }
-      const bodyMatch = code.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
-      let bodyHtml = bodyMatch ? bodyMatch[1] : code.replace(/<!DOCTYPE[^>]*>/gi, '').replace(/<\/?(html|head|meta|title|link)[^>]*>/gi, '').replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '');
-
-      // Security & stability: strip <script> tags and inline on* event handlers
-      bodyHtml = bodyHtml.replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '');
-      bodyHtml = bodyHtml.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '');
-      bodyHtml = bodyHtml.replace(/javascript:/gi, '');
-
-      const finalBlock = '<div class="gravity-rendered-design ' + scopeClass + '">' + styles + bodyHtml + '</div><p><br></p>';
-      if (replaceDoc) {
-        editor.innerHTML = finalBlock;
+      if (findMatches.length === 0 || findIndex < 0) return;
+      const cur = findMatches[findIndex];
+      const text = document.createTextNode(String(replacement || ''));
+      cur.parentNode && cur.parentNode.replaceChild(text, cur);
+      findMatches.splice(findIndex, 1);
+      if (findMatches.length === 0) {
+        findIndex = -1;
       } else {
-        editor.focus();
-        document.execCommand('insertHTML', false, finalBlock);
+        findIndex = findIndex % findMatches.length;
+        findMatches[findIndex].classList.add('active');
       }
       scheduleSave();
-      emitStats();
-      notifyBridge('onSmartToolResult', replaceDoc ? 'LLM Design rendered as full document' : 'LLM Design inserted into document');
+      const b = bridge();
+      if (b && b.onFindResults) {
+        b.onFindResults(JSON.stringify({ total: findMatches.length, current: findMatches.length ? findIndex + 1 : 0 }));
+      }
+    },
+
+    replaceAll(query, replacement) {
+      if (findMatches.length === 0) api.findText(query);
+      if (findMatches.length === 0) return;
+      findMatches.forEach(m => {
+        const text = document.createTextNode(String(replacement || ''));
+        m.parentNode && m.parentNode.replaceChild(text, m);
+      });
+      findMatches = [];
+      findIndex = -1;
+      editor.normalize();
+      scheduleSave();
+      const b = bridge();
+      if (b && b.onFindResults) b.onFindResults(JSON.stringify({ total: 0, current: 0 }));
+    },
+
+    runSpellCheck() {
+      editor.setAttribute('spellcheck', 'true');
+      const clone = editor.cloneNode(true);
+      clone.querySelectorAll('.gravity-markups-data').forEach(n => n.remove());
+      const text = (clone.innerText || '').trim();
+      const b = bridge();
+      if (b && b.onEditorMessage) {
+        b.onEditorMessage(text.length === 0 ? 'Document is empty' : 'No spelling suggestions');
+      }
     }
   };
 
-  // Freehand Markups Drawing Engine (Pen / Highlighter / Eraser / Colors / Undo / Stamp)
-  (function initMarkups() {
-    const cv = document.getElementById('gravity-markup-canvas');
-    if (!cv) return;
-    const ctx = cv.getContext('2d');
-    let tool = 'pen', penColor = '#ef4444', drawing = false, hidden = false;
-    const undoStack = [];
-    function hexToRgba(hex, alpha) {
-      const m = /^#?([0-9a-f]{6})$/i.exec(hex);
-      if (!m) return 'rgba(250,204,21,' + alpha + ')';
-      const n = parseInt(m[1], 16);
-      return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + alpha + ')';
-    }
-    function pushUndo() {
-      if (cv.width <= 0 || cv.height <= 0) return;
-      try {
-        undoStack.push(ctx.getImageData(0, 0, cv.width, cv.height));
-        if (undoStack.length > 20) undoStack.shift();
-      } catch (e) {}
-    }
-    function setTool(t) {
-      tool = t;
-      ['gm-pen','gm-hi','gm-era'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.classList.remove('active');
-      });
-      if (t === 'pen') document.getElementById('gm-pen').classList.add('active');
-      if (t === 'hi') document.getElementById('gm-hi').classList.add('active');
-      if (t === 'era') document.getElementById('gm-era').classList.add('active');
-    }
-    document.getElementById('gm-pen').onclick = () => setTool('pen');
-    document.getElementById('gm-hi').onclick = () => setTool('hi');
-    document.getElementById('gm-era').onclick = () => setTool('era');
-    document.querySelectorAll('#gravity-markup-bar .gm-swatch').forEach(sw => {
-      sw.onclick = () => {
-        penColor = sw.getAttribute('data-color') || '#ef4444';
-        document.querySelectorAll('#gravity-markup-bar .gm-swatch').forEach(s => s.classList.remove('active'));
-        sw.classList.add('active');
-        if (tool === 'era') setTool('pen');
-      };
-    });
-    document.getElementById('gm-undo').onclick = () => {
-      if (!undoStack.length) return;
-      const snap = undoStack.pop();
-      ctx.putImageData(snap, 0, 0);
-    };
-    document.getElementById('gm-eye').onclick = () => {
-      hidden = !hidden;
-      cv.style.opacity = hidden ? '0' : '1';
-      document.getElementById('gm-eye').classList.toggle('active', hidden);
-    };
-    document.getElementById('gm-clr').onclick = () => {
-      pushUndo();
-      ctx.clearRect(0, 0, cv.width, cv.height);
-    };
-    document.getElementById('gm-stamp').onclick = () => {
-      if (cv.width <= 0 || cv.height <= 0) return;
-      const dataUrl = cv.toDataURL('image/png');
-      window.GravityEditor.toggleMarkupsMode(false);
-      window.GravityEditor.insertImage(dataUrl);
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      undoStack.length = 0;
-      notifyBridge('onSmartToolResult', 'Drawing inserted into document');
-    };
-    document.getElementById('gm-close').onclick = () => window.GravityEditor.toggleMarkupsMode(false);
-    cv.addEventListener('pointerdown', (e) => {
-      if (!cv.classList.contains('drawing')) return;
-      e.preventDefault();
-      pushUndo();
-      drawing = true;
-      try { cv.setPointerCapture(e.pointerId); } catch (_) {}
-      ctx.beginPath();
-      ctx.moveTo(e.clientX, e.clientY);
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (tool === 'era') {
-        ctx.globalCompositeOperation = 'destination-out'; ctx.lineWidth = 24;
-      } else if (tool === 'hi') {
-        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = hexToRgba(penColor, 0.35); ctx.lineWidth = 18;
-      } else {
-        ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = penColor; ctx.lineWidth = 3.5;
-      }
-      ctx.lineTo(e.clientX + 0.1, e.clientY + 0.1);
-      ctx.stroke();
-    });
-    cv.addEventListener('pointermove', (e) => {
-      if (!drawing) return;
-      e.preventDefault();
-      ctx.lineTo(e.clientX, e.clientY);
-      ctx.stroke();
-    });
-    const endDraw = () => { drawing = false; };
-    cv.addEventListener('pointerup', endDraw);
-    cv.addEventListener('pointercancel', endDraw);
-    window.addEventListener('pointerup', endDraw);
-  })();
+  window.GravityEditor = api;
 
+  window.addEventListener('resize', () => {
+    syncSvgDimensions();
+    if (activeTableCell && editor.contains(activeTableCell)) {
+      renderTableOverlay(activeTableCell.closest('table'), activeTableCell);
+    }
+  });
 })();
 </script>
 </body>
