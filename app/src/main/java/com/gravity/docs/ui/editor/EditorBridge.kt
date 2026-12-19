@@ -67,6 +67,7 @@ class EditorJsBridge(
     private val onMarkupsStateChangedCallback: (MarkupState) -> Unit = {},
     private val onHistoryStateChangedCallback: (HistoryState) -> Unit = {},
     private val onRequestEditModeCallback: () -> Unit = {},
+    private val onCommentClickedCallback: (String) -> Unit = {},
     private val onEditorMessageCallback: (String) -> Unit = {}
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -177,6 +178,11 @@ class EditorJsBridge(
     }
 
     @JavascriptInterface
+    fun onCommentClicked(commentId: String) {
+        mainHandler.post { onCommentClickedCallback(commentId) }
+    }
+
+    @JavascriptInterface
     fun onEditorMessage(message: String) {
         mainHandler.post { onEditorMessageCallback(message) }
     }
@@ -197,6 +203,12 @@ class EditorController {
     fun flushSave() = eval("window.GravityEditor && window.GravityEditor.flushSave();")
     fun setEditable(editable: Boolean) = eval("window.GravityEditor && window.GravityEditor.setEditable($editable);")
     fun setSuggestingMode(enabled: Boolean) = eval("window.GravityEditor && window.GravityEditor.setSuggestingMode($enabled);")
+    fun acceptAllSuggestions() = eval("window.GravityEditor && window.GravityEditor.acceptAllSuggestions();")
+    fun rejectAllSuggestions() = eval("window.GravityEditor && window.GravityEditor.rejectAllSuggestions();")
+    fun highlightComment(commentId: String) = eval("window.GravityEditor && window.GravityEditor.highlightComment(${q(commentId)});")
+    fun setCommentResolved(commentId: String, resolved: Boolean) = eval("window.GravityEditor && window.GravityEditor.setCommentResolved(${q(commentId)}, $resolved);")
+    fun removeCommentHighlight(commentId: String) = eval("window.GravityEditor && window.GravityEditor.removeCommentHighlight(${q(commentId)});")
+    fun scrollToComment(commentId: String) = eval("window.GravityEditor && window.GravityEditor.scrollToComment(${q(commentId)});")
     fun applyPageSetup(pageless: Boolean, printLayout: Boolean, orientation: String, pageColor: String, paperSize: String = "LETTER") =
         eval("window.GravityEditor && window.GravityEditor.applyPageSetup($pageless, $printLayout, ${q(orientation)}, ${q(pageColor)}, ${q(paperSize)});")
     fun setColumns(count: Int, showRule: Boolean) = eval("window.GravityEditor && window.GravityEditor.setColumns($count, $showRule);")
