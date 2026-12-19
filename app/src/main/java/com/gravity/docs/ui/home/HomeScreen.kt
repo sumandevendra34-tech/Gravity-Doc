@@ -903,7 +903,7 @@ private fun groupDocumentsByDateBucket(
     docs: List<DocumentEntity>,
     sortOrder: SortOrder
 ): List<Pair<String, List<DocumentEntity>>> {
-    if (sortOrder == SortOrder.TITLE_ASC) {
+    if (sortOrder == SortOrder.TITLE) {
         return listOf("" to docs)
     }
     val nowCal = Calendar.getInstance()
