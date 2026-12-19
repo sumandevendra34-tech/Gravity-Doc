@@ -1091,14 +1091,35 @@
     closeHeaderFooter();
   });
 
-  headerZone.addEventListener('dblclick', (ev) => {
-    ev.stopPropagation();
-    openHeaderFooterZone('header');
-  });
-  footerZone.addEventListener('dblclick', (ev) => {
-    ev.stopPropagation();
-    openHeaderFooterZone('footer');
-  });
+  let lastTouchEndTime = 0;
+  let lastHfTapTime = 0;
+  let lastHfZone = null;
+
+  function attachHfDoubleTap(zoneEl, zoneName) {
+    zoneEl.addEventListener('touchend', (ev) => {
+      if (isDrawingMode || !ev.changedTouches || ev.changedTouches.length !== 1) return;
+      const now = Date.now();
+      lastTouchEndTime = now;
+      if (lastHfZone === zoneName && now - lastHfTapTime < 360) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        lastHfTapTime = 0;
+        lastHfZone = null;
+        openHeaderFooterZone(zoneName);
+      } else {
+        lastHfTapTime = now;
+        lastHfZone = zoneName;
+      }
+    }, { passive: false });
+
+    zoneEl.addEventListener('dblclick', (ev) => {
+      if (Date.now() - lastTouchEndTime < 650) return;
+      ev.stopPropagation();
+      openHeaderFooterZone(zoneName);
+    });
+  }
+  attachHfDoubleTap(headerZone, 'header');
+  attachHfDoubleTap(footerZone, 'footer');
 
   [headerZone, footerZone].forEach(z => {
     z.addEventListener('input', () => {
@@ -1157,9 +1178,11 @@
   }
 
   editor.addEventListener('touchend', (ev) => {
+    lastTouchEndTime = Date.now();
     if (isEditable || isDrawingMode || !ev.changedTouches || ev.changedTouches.length !== 1) return;
+    if (getClosestElement(ev.target, 'a[href]')) return;
     const t = ev.changedTouches[0];
-    const now = Date.now();
+    const now = lastTouchEndTime;
     if (now - lastTapTime < 340 && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) < 36) {
       lastTapTime = 0;
       pendingDoubleTapPoint = { x: t.clientX, y: t.clientY };
@@ -1173,10 +1196,86 @@
   }, { passive: true });
 
   editor.addEventListener('dblclick', (ev) => {
+    if (Date.now() - lastTouchEndTime < 650) return;
     if (isEditable || isDrawingMode) return;
+    if (getClosestElement(ev.target, 'a[href]')) return;
     pendingDoubleTapPoint = { x: ev.clientX, y: ev.clientY };
     const b = bridge();
     if (b && b.onRequestEditMode) b.onRequestEditMode();
+  });
+
+  // ==================== STRICT HTML SANITIZER (IMPORT / PASTE / SETHTML) ====================
+  const FORBIDDEN_TAGS = new Set([
+    'SCRIPT', 'IFRAME', 'OBJECT', 'EMBED', 'APPLET', 'META', 'LINK', 'BASE',
+    'FORM', 'BUTTON', 'TEXTAREA', 'SELECT', 'STYLE', 'SVG', 'MATH', 'FRAME', 'FRAMESET'
+  ]);
+
+  function isSafeUri(val, isImg) {
+    if (!val) return false;
+    const trimmed = String(val).trim();
+    if (!trimmed) return false;
+    const lower = trimmed.toLowerCase().replace(/[- ]+/g, '');
+    if (lower.startsWith('http://') || lower.startsWith('https://')) return true;
+    if (!isImg && (lower.startsWith('mailto:') || lower.startsWith('tel:') || lower.startsWith('#'))) return true;
+    if (isImg && /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(lower)) return true;
+    return false;
+  }
+
+  function sanitizeNodeTree(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+    const toRemove = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const tag = node.tagName ? node.tagName.toUpperCase() : '';
+      if (FORBIDDEN_TAGS.has(tag)) {
+        toRemove.push(node);
+        continue;
+      }
+      if (tag === 'INPUT' && node.getAttribute('type') !== 'checkbox') {
+        toRemove.push(node);
+        continue;
+      }
+      const attrs = Array.from(node.attributes || []);
+      for (const attr of attrs) {
+        const name = attr.name.toLowerCase();
+        if (name.startsWith('on') || name === 'srcdoc' || name === 'formaction') {
+          node.removeAttribute(attr.name);
+        } else if (name === 'href') {
+          if (!isSafeUri(attr.value, false)) node.removeAttribute(attr.name);
+        } else if (name === 'src') {
+          if (!isSafeUri(attr.value, tag === 'IMG')) node.removeAttribute(attr.name);
+        }
+      }
+    }
+    toRemove.forEach(el => el.remove());
+  }
+
+  function sanitizeHtmlFragment(rawHtml) {
+    if (!rawHtml || typeof rawHtml !== 'string') return '';
+    const tpl = document.createElement('template');
+    tpl.innerHTML = rawHtml;
+    sanitizeNodeTree(tpl.content);
+    return tpl.innerHTML;
+  }
+
+  let activeLinkEl = null;
+
+  editor.addEventListener('paste', (ev) => {
+    if (!isEditable || isDrawingMode) return;
+    const cd = ev.clipboardData;
+    if (!cd) return;
+    const htmlData = cd.getData('text/html');
+    if (htmlData && htmlData.trim()) {
+      ev.preventDefault();
+      commitHistorySnapshot();
+      const safeHtml = sanitizeHtmlFragment(htmlData);
+      if (safeHtml) {
+        try { document.execCommand('insertHTML', false, safeHtml); } catch (_) {}
+      }
+      commitHistorySnapshot();
+      scheduleSave();
+      emitSelectionState();
+    }
   });
 
   // ==================== HELPERS ====================
@@ -2043,6 +2142,21 @@
     if (activeHfZone) closeHeaderFooter();
     clearMarkupSelection();
 
+    const tappedLink = getClosestElement(ev.target, 'a[href]');
+    if (tappedLink) {
+      ev.preventDefault();
+      activeLinkEl = tappedLink;
+      const b = bridge();
+      if (b && b.onLinkTapped) {
+        b.onLinkTapped(JSON.stringify({
+          text: tappedLink.textContent || '',
+          url: tappedLink.getAttribute('href') || ''
+        }));
+      }
+    } else {
+      activeLinkEl = null;
+    }
+
     const suggestEl = getClosestElement(ev.target, '.gravity-suggest-ins, .gravity-suggest-del');
     if (suggestEl) {
       showSuggestPopover(suggestEl);
@@ -2206,7 +2320,9 @@
       clearMarkupSelection();
       hideTableOverlay();
 
-      editor.innerHTML = html && html.trim() ? html : '<p><br></p>';
+      const cleanedHtml = html && html.trim() ? sanitizeHtmlFragment(html) : '';
+      editor.innerHTML = cleanedHtml && cleanedHtml.trim() ? cleanedHtml : '<p><br></p>';
+      activeLinkEl = null;
 
       // Extract persisted header & footer
       const hNode = editor.querySelector('.gravity-header-data');
@@ -2626,13 +2742,49 @@
     },
 
     insertLink(text, url) {
+      let normalized = String(url || '').trim();
+      if (normalized && !/^(https?:|mailto:|tel:|#)/i.test(normalized)) {
+        normalized = 'https://' + normalized;
+      }
+      if (!isSafeUri(normalized, false)) return;
       commitHistorySnapshot();
       restoreSelection();
       editor.focus();
-      const safeUrl = String(url || '').replace(/"/g, '&quot;');
-      const safeText = String(text || url || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const safeUrl = normalized.replace(/"/g, '&quot;');
+      const safeText = String(text || normalized).replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const html = `<a href="${safeUrl}" target="_blank" rel="noopener">${safeText}</a>&nbsp;`;
       try { document.execCommand('insertHTML', false, html); } catch (_) {}
+      commitHistorySnapshot();
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    updateActiveLink(text, url) {
+      if (!activeLinkEl || !editor.contains(activeLinkEl)) return;
+      let normalized = String(url || '').trim();
+      if (normalized && !/^(https?:|mailto:|tel:|#)/i.test(normalized)) {
+        normalized = 'https://' + normalized;
+      }
+      if (!isSafeUri(normalized, false)) return;
+      commitHistorySnapshot();
+      activeLinkEl.setAttribute('href', normalized);
+      if (text && String(text).trim()) {
+        activeLinkEl.textContent = String(text).trim();
+      }
+      commitHistorySnapshot();
+      scheduleSave();
+      emitSelectionState();
+    },
+
+    removeActiveLink() {
+      if (!activeLinkEl || !editor.contains(activeLinkEl)) return;
+      commitHistorySnapshot();
+      const parent = activeLinkEl.parentNode;
+      while (activeLinkEl.firstChild) {
+        parent.insertBefore(activeLinkEl.firstChild, activeLinkEl);
+      }
+      parent.removeChild(activeLinkEl);
+      activeLinkEl = null;
       commitHistorySnapshot();
       scheduleSave();
       emitSelectionState();
