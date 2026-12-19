@@ -109,6 +109,7 @@ fun EditorScreen(
     val selectionState by viewModel.selectionState.collectAsState()
     val markupState by viewModel.markupState.collectAsState()
     val historyState by viewModel.historyState.collectAsState()
+    val focusedCommentId by viewModel.focusedCommentId.collectAsState()
     val stats by viewModel.stats.collectAsState()
     val outline by viewModel.outline.collectAsState()
     val findState by viewModel.findState.collectAsState()
@@ -434,6 +435,30 @@ fun EditorScreen(
                             )
                         }
 
+                        if (isSuggesting && !markupState.isDrawing) {
+                            Surface(
+                                color = Color(0xFF0D9488).copy(alpha = 0.14f),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Suggesting changes",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = Color(0xFF0D9488),
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Row {
+                                        TextButton(onClick = { viewModel.acceptAllSuggestions() }) { Text("Accept all") }
+                                        TextButton(onClick = { viewModel.rejectAllSuggestions() }) { Text("Reject all") }
+                                    }
+                                }
+                            }
+                        }
+
                         if (showFindBar) {
                             Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
                                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -560,6 +585,7 @@ fun EditorScreen(
                                         onMarkupsStateChangedCallback = viewModel::updateMarkupState,
                                         onHistoryStateChangedCallback = viewModel::updateHistoryState,
                                         onRequestEditModeCallback = viewModel::enterEditMode,
+                                        onCommentClickedCallback = { cid -> viewModel.focusComment(cid) },
                                         onEditorMessageCallback = viewModel::postMessage
                                     )
                                     addJavascriptInterface(bridge, "GravityBridge")
@@ -590,6 +616,18 @@ fun EditorScreen(
                             ) {
                                 CircularProgressIndicator(strokeWidth = 3.dp)
                             }
+                        }
+                        val focusedComment = comments.firstOrNull { it.id == focusedCommentId && !it.isResolved }
+                        if (focusedComment != null && !showCommentsSheet) {
+                            FocusedCommentCard(
+                                comment = focusedComment,
+                                onReply = { rep -> viewModel.replyToComment(focusedComment, rep) },
+                                onResolve = { viewModel.toggleResolveComment(focusedComment) },
+                                onDelete = { viewModel.deleteComment(focusedComment) },
+                                onOpenAllComments = { viewModel.focusComment(null); showCommentsSheet = true },
+                                onDismiss = { viewModel.focusComment(null) },
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
                         }
                         if (isWideScreen && !showLeftTabsPanel) {
                             Surface(
@@ -842,6 +880,7 @@ fun EditorScreen(
             onEditComment = viewModel::editComment,
             onToggleResolve = viewModel::toggleResolveComment,
             onDeleteComment = viewModel::deleteComment,
+            onFocusComment = { cid -> viewModel.focusComment(cid) },
             onDismiss = { showCommentsSheet = false }
         )
     }
