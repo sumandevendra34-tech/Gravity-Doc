@@ -108,6 +108,7 @@ fun EditorScreen(
     val darkOverride by viewModel.darkCanvasOverride.collectAsState()
     val selectionState by viewModel.selectionState.collectAsState()
     val markupState by viewModel.markupState.collectAsState()
+    val historyState by viewModel.historyState.collectAsState()
     val stats by viewModel.stats.collectAsState()
     val outline by viewModel.outline.collectAsState()
     val findState by viewModel.findState.collectAsState()
@@ -411,6 +412,8 @@ fun EditorScreen(
                                 subtitle = savedSubtitle,
                                 isEditMode = isEditMode,
                                 isMarkupMode = markupState.isDrawing,
+                                canUndo = historyState.canUndo,
+                                canRedo = historyState.canRedo,
                                 commentCount = comments.count { !it.isResolved },
                                 onBack = { viewModel.flushBeforeExit(); onBack() },
                                 onDoneEdit = {
@@ -422,14 +425,8 @@ fun EditorScreen(
                                     renameDraft = doc?.title ?: ""
                                     showRenameDialog = true
                                 },
-                                onUndo = {
-                                    if (markupState.isDrawing) viewModel.controller.markupUndo()
-                                    else viewModel.controller.exec("undo")
-                                },
-                                onRedo = {
-                                    if (markupState.isDrawing) viewModel.controller.markupRedo()
-                                    else viewModel.controller.exec("redo")
-                                },
+                                onUndo = { viewModel.undo() },
+                                onRedo = { viewModel.redo() },
                                 onOpenInsert = { showInsertSheet = true },
                                 onOpenComments = { showCommentsSheet = true },
                                 onShareExport = { showExportDialog = true },
@@ -561,6 +558,8 @@ fun EditorScreen(
                                         onFindResultsCallback = viewModel::updateFindState,
                                         onAtTriggerCallback = viewModel::triggerAtMenu,
                                         onMarkupsStateChangedCallback = viewModel::updateMarkupState,
+                                        onHistoryStateChangedCallback = viewModel::updateHistoryState,
+                                        onRequestEditModeCallback = viewModel::enterEditMode,
                                         onEditorMessageCallback = viewModel::postMessage
                                     )
                                     addJavascriptInterface(bridge, "GravityBridge")
@@ -795,6 +794,7 @@ fun EditorScreen(
             onInsertHorizontalLine = { viewModel.controller.insertHorizontalLine() },
             onInsertPageBreak = { viewModel.controller.insertPageBreak() },
             onInsertPageNumber = { showPageNumDialog = true },
+            onInsertHeaderFooter = { zone -> viewModel.openHeaderFooter(zone) },
             onInsertFootnote = { footnoteDraft = ""; showFootnoteDialog = true },
             onDismiss = { showInsertSheet = false }
         )
