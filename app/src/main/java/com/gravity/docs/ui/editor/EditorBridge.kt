@@ -52,6 +52,11 @@ data class MarkupState(
     val visible: Boolean = true
 )
 
+data class HistoryState(
+    val canUndo: Boolean = false,
+    val canRedo: Boolean = false
+)
+
 class EditorJsBridge(
     private val onContentChangedCallback: (tabId: String, html: String) -> Unit,
     private val onSelectionChangedCallback: (EditorSelectionState) -> Unit,
@@ -60,6 +65,8 @@ class EditorJsBridge(
     private val onFindResultsCallback: (FindResultState) -> Unit,
     private val onAtTriggerCallback: () -> Unit,
     private val onMarkupsStateChangedCallback: (MarkupState) -> Unit = {},
+    private val onHistoryStateChangedCallback: (HistoryState) -> Unit = {},
+    private val onRequestEditModeCallback: () -> Unit = {},
     private val onEditorMessageCallback: (String) -> Unit = {}
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -153,6 +160,23 @@ class EditorJsBridge(
     }
 
     @JavascriptInterface
+    fun onHistoryStateChanged(json: String) {
+        runCatching {
+            val o = JSONObject(json)
+            val state = HistoryState(
+                canUndo = o.optBoolean("canUndo", false),
+                canRedo = o.optBoolean("canRedo", false)
+            )
+            mainHandler.post { onHistoryStateChangedCallback(state) }
+        }
+    }
+
+    @JavascriptInterface
+    fun onRequestEditMode() {
+        mainHandler.post { onRequestEditModeCallback() }
+    }
+
+    @JavascriptInterface
     fun onEditorMessage(message: String) {
         mainHandler.post { onEditorMessageCallback(message) }
     }
@@ -184,6 +208,10 @@ class EditorController {
     fun setMarkupsVisible(visible: Boolean) =
         eval("window.GravityEditor && window.GravityEditor.setMarkupsVisible($visible);")
 
+    fun undo() = eval("window.GravityEditor && window.GravityEditor.undo();")
+    fun redo() = eval("window.GravityEditor && window.GravityEditor.redo();")
+    fun openHeaderFooter(zone: String = "header") =
+        eval("window.GravityEditor && window.GravityEditor.openHeaderFooter(${q(zone)});")
     fun markupUndo() = eval("window.GravityEditor && window.GravityEditor.markupUndo();")
     fun markupRedo() = eval("window.GravityEditor && window.GravityEditor.markupRedo();")
 
