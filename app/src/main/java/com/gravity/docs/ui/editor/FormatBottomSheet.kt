@@ -88,6 +88,60 @@ private val BlockStyles = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun TextColorBottomSheet(
+    selectedHex: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Text(
+                "Text colour",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 14.dp)
+            )
+            GoogleDocsColorGridPicker(
+                selectedHex = selectedHex,
+                allowNone = false,
+                onSelect = { hex ->
+                    onSelect(hex)
+                    onDismiss()
+                }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HighlightColorBottomSheet(
+    selectedHex: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Text(
+                "Highlight colour",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(bottom = 14.dp)
+            )
+            GoogleDocsColorGridPicker(
+                selectedHex = selectedHex,
+                allowNone = true,
+                onSelect = { hex ->
+                    onSelect(hex)
+                    onDismiss()
+                }
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun FormatBottomSheet(
     selectionState: EditorSelectionState,
     fontSizePt: Int,
@@ -157,9 +211,10 @@ private fun GoogleDocsFormatPanelBody(
     var showNumberGrid by remember { mutableStateOf(false) }
     var showTextColorDialog by remember { mutableStateOf(false) }
     var showHighlightDialog by remember { mutableStateOf(false) }
-    var selectedFont by remember { mutableStateOf("Arial") }
-    var selectedTextColor by remember { mutableStateOf("#000000") }
-    var selectedHighlight by remember { mutableStateOf("transparent") }
+
+    var selectedFont by remember(selectionState.fontFamily) { mutableStateOf(selectionState.fontFamily) }
+    var selectedTextColor by remember(selectionState.textColor) { mutableStateOf(selectionState.textColor) }
+    var selectedHighlight by remember(selectionState.highlightColor) { mutableStateOf(selectionState.highlightColor) }
     var pageBreakBefore by remember { mutableStateOf(false) }
     var columnCount by remember { mutableIntStateOf(1) }
     var lineBetweenCols by remember { mutableStateOf(false) }
@@ -167,7 +222,6 @@ private fun GoogleDocsFormatPanelBody(
     val currentStyleLabel = BlockStyles.firstOrNull { it.first == selectionState.blockTag }?.second ?: "Normal text"
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        // Header: Format + Close X
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -188,7 +242,7 @@ private fun GoogleDocsFormatPanelBody(
         ) {
             Text("Text", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
-            // Style Pill Dropdown (with live Heading size previews like 1000010006.jpg)
+            // Style Pill Dropdown
             Box {
                 Surface(
                     shape = RoundedCornerShape(24.dp),
@@ -252,7 +306,7 @@ private fun GoogleDocsFormatPanelBody(
                         GoogleDocsFonts.forEach { font ->
                             DropdownMenuItem(
                                 text = { Text(font) },
-                                trailingIcon = { if (font == selectedFont) Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) },
+                                trailingIcon = { if (font.equals(selectedFont, ignoreCase = true)) Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp)) },
                                 onClick = { selectedFont = font; controller.setFontFamily(font); showFontMenu = false }
                             )
                         }
@@ -273,7 +327,7 @@ private fun GoogleDocsFormatPanelBody(
                 FormatChipBtn("x₂", selectionState.subscript) { controller.exec("subscript") }
             }
 
-            // Text & Highlight Color Pills (exact Google Docs 1000009994.jpg)
+            // Text & Highlight Color Pills
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(
                     shape = RoundedCornerShape(22.dp),
@@ -286,11 +340,12 @@ private fun GoogleDocsFormatPanelBody(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Text", style = MaterialTheme.typography.labelLarge)
+                        val txtColor = runCatching { Color(android.graphics.Color.parseColor(selectedTextColor)) }.getOrDefault(Color.Black)
                         Box(
                             Modifier
                                 .size(width = 28.dp, height = 20.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .background(Color(android.graphics.Color.parseColor(selectedTextColor)))
+                                .background(txtColor)
                                 .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(6.dp))
                         )
                     }
@@ -306,7 +361,11 @@ private fun GoogleDocsFormatPanelBody(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text("Highlight", style = MaterialTheme.typography.labelLarge)
-                        val hiColor = if (selectedHighlight == "transparent") Color.Transparent else Color(android.graphics.Color.parseColor(selectedHighlight))
+                        val hiColor = if (selectedHighlight.equals("transparent", ignoreCase = true)) {
+                            Color.Transparent
+                        } else {
+                            runCatching { Color(android.graphics.Color.parseColor(selectedHighlight)) }.getOrDefault(Color.Transparent)
+                        }
                         Box(
                             Modifier
                                 .size(width = 28.dp, height = 20.dp)
@@ -318,6 +377,9 @@ private fun GoogleDocsFormatPanelBody(
                 }
             }
 
+            HorizontalDivider()
+            Text("Paragraph", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
             // Alignment + Indent Row
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 IconButton(onClick = { controller.exec("justifyLeft") }) { Icon(Icons.AutoMirrored.Filled.FormatAlignLeft, "Left") }
@@ -328,7 +390,7 @@ private fun GoogleDocsFormatPanelBody(
                 IconButton(onClick = { controller.exec("indent") }) { Icon(Icons.AutoMirrored.Filled.FormatIndentIncrease, "Indent") }
             }
 
-            // Checklist + Bullet 3x2 Grid + Number 3x2 Grid
+            // Checklist + Bullet + Number Lists
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { controller.insertChecklist() }) { Icon(Icons.Default.CheckBox, "Checklist") }
                 Box {
@@ -373,8 +435,7 @@ private fun GoogleDocsFormatPanelBody(
                 })
             }
 
-            // Multi-Column Layout (1 / 2 / 3 Columns + Line between columns — 1000009994.jpg)
-            Text("Columns", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Multi-Column Layout
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(1 to "1 Col", 2 to "2 Cols", 3 to "3 Cols").forEach { (cnt, lbl) ->
                     FilterChip(
@@ -393,10 +454,9 @@ private fun GoogleDocsFormatPanelBody(
                 }
             }
 
-            // Contextual Table Controls if cursor is in table
             if (selectionState.inTable) {
                 HorizontalDivider()
-                Text("Table Controls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("Table", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                     OutlinedButton(onClick = { controller.insertRowRelative(-1) }, modifier = Modifier.weight(1f)) { Text("+Row ↑") }
                     OutlinedButton(onClick = { controller.insertRowRelative(1) }, modifier = Modifier.weight(1f)) { Text("+Row ↓") }
@@ -420,10 +480,9 @@ private fun GoogleDocsFormatPanelBody(
                 }
             }
 
-            // Contextual Image Controls if an image is selected
             if (selectionState.onImage) {
                 HorizontalDivider()
-                Text("Image Controls", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                Text("Image", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(40, 65, 85, 100).forEach { pct ->
                         FilterChip(selected = false, onClick = { controller.styleImage("", 0, "solid", pct) }, label = { Text("$pct%") })
@@ -440,7 +499,6 @@ private fun GoogleDocsFormatPanelBody(
             Spacer(Modifier.height(4.dp))
         }
 
-        // Sticky Bottom Clear Formatting Pill (exact 1000010006.jpg)
         HorizontalDivider()
         FilledTonalButton(
             onClick = { controller.exec("removeFormat") },
