@@ -57,6 +57,11 @@ data class HistoryState(
     val canRedo: Boolean = false
 )
 
+data class TappedLinkState(
+    val text: String = "",
+    val url: String = ""
+)
+
 class EditorJsBridge(
     private val onContentChangedCallback: (tabId: String, html: String) -> Unit,
     private val onSelectionChangedCallback: (EditorSelectionState) -> Unit,
@@ -68,6 +73,7 @@ class EditorJsBridge(
     private val onHistoryStateChangedCallback: (HistoryState) -> Unit = {},
     private val onRequestEditModeCallback: () -> Unit = {},
     private val onCommentClickedCallback: (String) -> Unit = {},
+    private val onLinkTappedCallback: (TappedLinkState) -> Unit = {},
     private val onEditorMessageCallback: (String) -> Unit = {}
 ) {
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -183,6 +189,20 @@ class EditorJsBridge(
     }
 
     @JavascriptInterface
+    fun onLinkTapped(json: String) {
+        runCatching {
+            val o = JSONObject(json)
+            val link = TappedLinkState(
+                text = o.optString("text", ""),
+                url = o.optString("url", "")
+            )
+            if (link.url.isNotBlank()) {
+                mainHandler.post { onLinkTappedCallback(link) }
+            }
+        }
+    }
+
+    @JavascriptInterface
     fun onEditorMessage(message: String) {
         mainHandler.post { onEditorMessageCallback(message) }
     }
@@ -245,7 +265,9 @@ class EditorController {
     fun insertChecklist() = eval("window.GravityEditor && window.GravityEditor.insertChecklist();")
 
     fun insertLink(text: String, url: String) = eval("window.GravityEditor && window.GravityEditor.insertLink(${q(text)}, ${q(url)});")
-    fun insertImage(dataUrl: String) = eval("window.GravityEditor && window.GravityEditor.insertImage(${q(dataUrl)});")
+    fun updateActiveLink(text: String, url: String) = eval("window.GravityEditor && window.GravityEditor.updateActiveLink(${q(text)}, ${q(url)});")
+    fun removeActiveLink() = eval("window.GravityEditor && window.GravityEditor.removeActiveLink();")
+    fun insertImage(imageUrl: String) = eval("window.GravityEditor && window.GravityEditor.insertImage(${q(imageUrl)});")
     fun insertTable(rows: Int, cols: Int) = eval("window.GravityEditor && window.GravityEditor.insertTable($rows, $cols);")
     fun addTableRow() = eval("window.GravityEditor && window.GravityEditor.addTableRow();")
     fun addTableCol() = eval("window.GravityEditor && window.GravityEditor.addTableCol();")
