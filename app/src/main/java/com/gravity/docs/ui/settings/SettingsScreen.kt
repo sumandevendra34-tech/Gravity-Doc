@@ -19,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -26,9 +27,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TopAppBar
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.gravity.docs.ui.home.HomeViewModel
 import com.gravity.docs.ui.theme.AppThemeMode
@@ -117,7 +117,7 @@ fun SettingsScreen(
             SectionHeader("Documents")
             ListItem(
                 headlineContent = { Text("Create Word files") },
-                supportingContent = { Text("Add a 'New Word file' (.docx) option to the + button") },
+                supportingContent = { Text("Create new Word (.docx) files from the + menu") },
                 trailingContent = {
                     Switch(
                         checked = settings.createWordFiles,
@@ -126,44 +126,33 @@ fun SettingsScreen(
                 }
             )
             ListItem(
-                headlineContent = { Text("Auto-save version snapshots") },
-                supportingContent = { Text("Save a local history snapshot when closing the editor") },
-                trailingContent = {
-                    Switch(
-                        checked = settings.autoSnapshotOnExit,
-                        onCheckedChange = viewModel::setAutoSnapshot
-                    )
-                }
+                headlineContent = { Text("Document cache") },
+                supportingContent = { Text("Clear temporary cached files") },
+                modifier = Modifier.clickable { showClearCacheDialog = true }
             )
 
             HorizontalDivider()
-            SectionHeader("Local Backup & Storage (ROM)")
+            SectionHeader("Local backup")
             ListItem(
-                headlineContent = { Text("Create Local Backup (.zip)") },
-                supportingContent = { Text("Export all documents, tabs, comments & images into one ZIP file") },
+                headlineContent = { Text("Export backup (.zip)") },
+                supportingContent = { Text("Save all documents, tabs, comments & images to a ZIP file") },
                 modifier = Modifier.clickable {
                     backupCreateLauncher.launch("Gravity_Backup.zip")
                 }
             )
             ListItem(
-                headlineContent = { Text("Restore from Backup (.zip)") },
-                supportingContent = { Text("Import documents & images from a previously saved Gravity ZIP") },
+                headlineContent = { Text("Restore backup (.zip)") },
+                supportingContent = { Text("Import documents & images from a saved backup ZIP") },
                 modifier = Modifier.clickable {
                     backupRestoreLauncher.launch(arrayOf("application/zip", "application/octet-stream"))
                 }
             )
-            ListItem(
-                headlineContent = { Text("Clear cache") },
-                supportingContent = { Text("Remove temporary exported files & cache from device") },
-                modifier = Modifier.clickable { showClearCacheDialog = true }
-            )
-
 
             HorizontalDivider()
-            SectionHeader("Security & Privacy")
+            SectionHeader("Security")
             ListItem(
                 headlineContent = { Text("App Lock (PIN / Biometric)") },
-                supportingContent = { Text(if (settings.appLockEnabled) "Enabled — PIN or Fingerprint required on launch" else "Protect all local ROM docs with PIN or Fingerprint") },
+                supportingContent = { Text(if (settings.appLockEnabled) "Enabled" else "Protect documents with PIN or fingerprint") },
                 trailingContent = {
                     Switch(
                         checked = settings.appLockEnabled,
@@ -180,8 +169,8 @@ fun SettingsScreen(
             )
             if (settings.appLockEnabled) {
                 ListItem(
-                    headlineContent = { Text("Change App Lock PIN") },
-                    supportingContent = { Text("Set a 4-digit PIN fallback for biometric unlock") },
+                    headlineContent = { Text("Change PIN") },
+                    supportingContent = { Text("Update 4–6 digit fallback PIN") },
                     modifier = Modifier.clickable { pinInput = ""; showPinDialog = true }
                 )
             }
@@ -190,7 +179,7 @@ fun SettingsScreen(
             SectionHeader("About")
             ListItem(
                 headlineContent = { Text("Gravity") },
-                supportingContent = { Text("Version 2.0.0 • 100% Offline On-Device Document Suite") }
+                supportingContent = { Text("Version 2.0.0") }
             )
         }
     }
@@ -234,11 +223,10 @@ fun SettingsScreen(
         )
     }
 
-
     if (showPinDialog) {
         AlertDialog(
             onDismissRequest = { showPinDialog = false },
-            title = { Text("Set 4-digit App PIN") },
+            title = { Text("Set App PIN") },
             text = {
                 OutlinedTextField(
                     value = pinInput,
@@ -255,7 +243,7 @@ fun SettingsScreen(
                         viewModel.setAppLock(true, pinInput)
                         showPinDialog = false
                     }
-                ) { Text("Save & Enable") }
+                ) { Text("Save") }
             },
             dismissButton = {
                 TextButton(onClick = { showPinDialog = false }) { Text("Cancel") }
