@@ -1,5 +1,7 @@
 package com.gravity.docs.ui.editor
 
+import android.os.Handler
+import android.os.Looper
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import org.json.JSONArray
@@ -17,6 +19,11 @@ data class EditorSelectionState(
     val inTable: Boolean = false,
     val onImage: Boolean = false,
     val blockTag: String = "p",
+    val fontFamily: String = "Arial",
+    val fontSizePt: Int = 11,
+    val textColor: String = "#000000",
+    val highlightColor: String = "transparent",
+    val alignment: String = "left",
     val selectedText: String = ""
 )
 
@@ -39,48 +46,53 @@ data class FindResultState(
     val current: Int = 0
 )
 
-data class LatexEditRequest(
-    val id: String = "",
-    val latex: String = "",
-    val isDisplay: Boolean = false
+data class MarkupState(
+    val isDrawing: Boolean = false,
+    val hasMarkups: Boolean = false,
+    val visible: Boolean = true
 )
 
 class EditorJsBridge(
-    private val onContentChangedCallback: (String) -> Unit,
+    private val onContentChangedCallback: (tabId: String, html: String) -> Unit,
     private val onSelectionChangedCallback: (EditorSelectionState) -> Unit,
     private val onStatsChangedCallback: (DocumentStats) -> Unit,
     private val onOutlineReadyCallback: (List<OutlineItem>) -> Unit,
     private val onFindResultsCallback: (FindResultState) -> Unit,
     private val onAtTriggerCallback: () -> Unit,
-    private val onSmartToolResultCallback: (String) -> Unit = {},
-    private val onEditLatexRequestedCallback: (LatexEditRequest) -> Unit = {},
-    private val onSlashTriggerCallback: () -> Unit = {},
-    private val onWikiTriggerCallback: () -> Unit = {},
-    private val onOpenWikiLinkCallback: (String) -> Unit = {}
+    private val onMarkupsStateChangedCallback: (MarkupState) -> Unit = {},
+    private val onEditorMessageCallback: (String) -> Unit = {}
 ) {
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     @JavascriptInterface
-    fun onContentChanged(html: String) = onContentChangedCallback(html)
+    fun onContentChanged(tabId: String, html: String) {
+        mainHandler.post { onContentChangedCallback(tabId, html) }
+    }
 
     @JavascriptInterface
     fun onSelectionStateChanged(json: String) {
         runCatching {
             val o = JSONObject(json)
-            onSelectionChangedCallback(
-                EditorSelectionState(
-                    bold = o.optBoolean("bold"),
-                    italic = o.optBoolean("italic"),
-                    underline = o.optBoolean("underline"),
-                    strikethrough = o.optBoolean("strikethrough"),
-                    superscript = o.optBoolean("superscript"),
-                    subscript = o.optBoolean("subscript"),
-                    unorderedList = o.optBoolean("unorderedList"),
-                    orderedList = o.optBoolean("orderedList"),
-                    inTable = o.optBoolean("inTable"),
-                    onImage = o.optBoolean("onImage"),
-                    blockTag = o.optString("blockTag", "p"),
-                    selectedText = o.optString("selectedText", "")
-                )
+            val state = EditorSelectionState(
+                bold = o.optBoolean("bold"),
+                italic = o.optBoolean("italic"),
+                underline = o.optBoolean("underline"),
+                strikethrough = o.optBoolean("strikethrough"),
+                superscript = o.optBoolean("superscript"),
+                subscript = o.optBoolean("subscript"),
+                unorderedList = o.optBoolean("unorderedList"),
+                orderedList = o.optBoolean("orderedList"),
+                inTable = o.optBoolean("inTable"),
+                onImage = o.optBoolean("onImage"),
+                blockTag = o.optString("blockTag", "p"),
+                fontFamily = o.optString("fontFamily", "Arial").ifBlank { "Arial" },
+                fontSizePt = o.optInt("fontSizePt", 11).coerceIn(8, 72),
+                textColor = o.optString("textColor", "#000000").ifBlank { "#000000" },
+                highlightColor = o.optString("highlightColor", "transparent").ifBlank { "transparent" },
+                alignment = o.optString("alignment", "left").ifBlank { "left" },
+                selectedText = o.optString("selectedText", "")
             )
+            mainHandler.post { onSelectionChangedCallback(state) }
         }
     }
 
@@ -88,15 +100,14 @@ class EditorJsBridge(
     fun onStatsChanged(json: String) {
         runCatching {
             val o = JSONObject(json)
-            onStatsChangedCallback(
-                DocumentStats(
-                    words = o.optInt("words"),
-                    chars = o.optInt("chars"),
-                    charsNoSpace = o.optInt("charsNoSpace"),
-                    selWords = o.optInt("selWords"),
-                    selChars = o.optInt("selChars")
-                )
+            val stats = DocumentStats(
+                words = o.optInt("words"),
+                chars = o.optInt("chars"),
+                charsNoSpace = o.optInt("charsNoSpace"),
+                selWords = o.optInt("selWords"),
+                selChars = o.optInt("selChars")
             )
+            mainHandler.post { onStatsChangedCallback(stats) }
         }
     }
 
@@ -110,7 +121,7 @@ class EditorJsBridge(
                     add(OutlineItem(o.getString("id"), o.optInt("level", 1), o.getString("text")))
                 }
             }
-            onOutlineReadyCallback(list)
+            mainHandler.post { onOutlineReadyCallback(list) }
         }
     }
 
@@ -118,53 +129,64 @@ class EditorJsBridge(
     fun onFindResults(json: String) {
         runCatching {
             val o = JSONObject(json)
-            onFindResultsCallback(FindResultState(o.optInt("total"), o.optInt("current")))
+            val res = FindResultState(o.optInt("total"), o.optInt("current"))
+            mainHandler.post { onFindResultsCallback(res) }
         }
     }
 
     @JavascriptInterface
-    fun onAtTrigger(unused: String) = onAtTriggerCallback()
+    fun onAtTrigger(unused: String) {
+        mainHandler.post { onAtTriggerCallback() }
+    }
 
     @JavascriptInterface
-    fun onSlashTrigger(unused: String) = onSlashTriggerCallback()
-
-    @JavascriptInterface
-    fun onWikiTrigger(unused: String) = onWikiTriggerCallback()
-
-    @JavascriptInterface
-    fun onOpenWikiLink(docId: String) = onOpenWikiLinkCallback(docId)
-
-    @JavascriptInterface
-    fun onSmartToolResult(message: String) = onSmartToolResultCallback(message)
-
-    @JavascriptInterface
-    fun onEditLatexRequested(json: String) {
+    fun onMarkupsStateChanged(json: String) {
         runCatching {
             val o = JSONObject(json)
-            onEditLatexRequestedCallback(
-                LatexEditRequest(
-                    id = o.optString("id"),
-                    latex = o.optString("latex"),
-                    isDisplay = o.optBoolean("display")
-                )
+            val state = MarkupState(
+                isDrawing = o.optBoolean("isDrawing", false),
+                hasMarkups = o.optBoolean("hasMarkups", false),
+                visible = o.optBoolean("visible", true)
             )
+            mainHandler.post { onMarkupsStateChangedCallback(state) }
         }
+    }
+
+    @JavascriptInterface
+    fun onEditorMessage(message: String) {
+        mainHandler.post { onEditorMessageCallback(message) }
     }
 }
 
 class EditorController {
     var webView: WebView? = null
 
-    private fun eval(js: String) { webView?.post { webView?.evaluateJavascript(js, null) } }
+    private fun eval(js: String) {
+        webView?.post { webView?.evaluateJavascript(js, null) }
+    }
+
     private fun q(s: String): String = JSONObject.quote(s)
 
-    fun setHtml(html: String) = eval("window.GravityEditor && window.GravityEditor.setHtml(${q(html)});")
+    fun setHtml(html: String, tabId: String) =
+        eval("window.GravityEditor && window.GravityEditor.setHtml(${q(html)}, ${q(tabId)});")
+
+    fun flushSave() = eval("window.GravityEditor && window.GravityEditor.flushSave();")
     fun setEditable(editable: Boolean) = eval("window.GravityEditor && window.GravityEditor.setEditable($editable);")
     fun setSuggestingMode(enabled: Boolean) = eval("window.GravityEditor && window.GravityEditor.setSuggestingMode($enabled);")
-    fun applyPageSetup(pageless: Boolean, printLayout: Boolean, orientation: String, pageColor: String, paperSize: String = "A4") =
+    fun applyPageSetup(pageless: Boolean, printLayout: Boolean, orientation: String, pageColor: String, paperSize: String = "LETTER") =
         eval("window.GravityEditor && window.GravityEditor.applyPageSetup($pageless, $printLayout, ${q(orientation)}, ${q(pageColor)}, ${q(paperSize)});")
     fun setColumns(count: Int, showRule: Boolean) = eval("window.GravityEditor && window.GravityEditor.setColumns($count, $showRule);")
-    fun toggleMarkupsMode(enable: Boolean? = null) = if (enable == null) eval("window.GravityEditor && window.GravityEditor.toggleMarkupsMode();") else eval("window.GravityEditor && window.GravityEditor.toggleMarkupsMode($enable);")
+
+    fun toggleMarkupsMode(enable: Boolean? = null) =
+        if (enable == null) eval("window.GravityEditor && window.GravityEditor.toggleMarkupsMode();")
+        else eval("window.GravityEditor && window.GravityEditor.toggleMarkupsMode($enable);")
+
+    fun setMarkupsVisible(visible: Boolean) =
+        eval("window.GravityEditor && window.GravityEditor.setMarkupsVisible($visible);")
+
+    fun markupUndo() = eval("window.GravityEditor && window.GravityEditor.markupUndo();")
+    fun markupRedo() = eval("window.GravityEditor && window.GravityEditor.markupRedo();")
+
     fun setDarkCanvas(isDark: Boolean, pageColor: String) =
         eval("window.GravityEditor && window.GravityEditor.setDarkCanvas($isDark, ${q(pageColor)});")
 
@@ -181,8 +203,6 @@ class EditorController {
     fun setListStyle(ordered: Boolean, styleType: String) =
         eval("window.GravityEditor && window.GravityEditor.setListStyle($ordered, ${q(styleType)});")
     fun insertChecklist() = eval("window.GravityEditor && window.GravityEditor.insertChecklist();")
-    fun insertWikiLink(docId: String, docTitle: String) = eval("window.GravityEditor && window.GravityEditor.insertWikiLink(${q(docId)}, ${q(docTitle)});")
-    fun consumeSlashChar() = eval("window.GravityEditor && window.GravityEditor.consumeSlashChar();")
 
     fun insertLink(text: String, url: String) = eval("window.GravityEditor && window.GravityEditor.insertLink(${q(text)}, ${q(url)});")
     fun insertImage(dataUrl: String) = eval("window.GravityEditor && window.GravityEditor.insertImage(${q(dataUrl)});")
@@ -225,16 +245,5 @@ class EditorController {
     fun replaceAll(query: String, replacement: String) =
         eval("window.GravityEditor && window.GravityEditor.replaceAll(${q(query)}, ${q(replacement)});")
     fun clearFind() = eval("window.GravityEditor && window.GravityEditor.clearFind();")
-
-    // --- Step 5 Smart Features ---
-    fun convertAllLatex() = eval("window.GravityEditor && window.GravityEditor.convertAllLatex();")
-    fun revertAllLatex() = eval("window.GravityEditor && window.GravityEditor.revertAllLatex();")
-    fun insertOrUpdateLatex(id: String, rawLatex: String, isDisplay: Boolean) =
-        eval("window.GravityEditor && window.GravityEditor.insertOrUpdateLatex(${q(id)}, ${q(rawLatex)}, $isDisplay);")
-    fun autoFormatDocument() = eval("window.GravityEditor && window.GravityEditor.autoFormatDocument();")
-    fun magicCleanAndLatex() = eval("window.GravityEditor && window.GravityEditor.magicCleanAndLatex();")
-    fun insertCodeDiagram(code: String, langHint: String, includeMermaid: Boolean) =
-        eval("window.GravityEditor && window.GravityEditor.insertCodeDiagram(${q(code)}, ${q(langHint)}, $includeMermaid);")
-    fun renderDesignCode(rawCode: String, replaceDoc: Boolean) =
-        eval("window.GravityEditor && window.GravityEditor.renderDesignCode(${q(rawCode)}, $replaceDoc);")
+    fun runSpellCheck() = eval("window.GravityEditor && window.GravityEditor.runSpellCheck();")
 }
