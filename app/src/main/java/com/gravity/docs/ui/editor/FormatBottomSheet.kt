@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.FormatAlignLeft
 import androidx.compose.material.icons.automirrored.filled.FormatAlignRight
 import androidx.compose.material.icons.automirrored.filled.FormatIndentDecrease
@@ -220,6 +221,46 @@ private fun GoogleDocsFormatPanelBody(
     var lineBetweenCols by remember { mutableStateOf(false) }
 
     val currentStyleLabel = BlockStyles.firstOrNull { it.first == selectionState.blockTag }?.second ?: "Normal text"
+
+    if (showTextColorDialog || showHighlightDialog) {
+        val isHighlight = showHighlightDialog
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                IconButton(onClick = { showTextColorDialog = false; showHighlightDialog = false }) {
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                }
+                Text(
+                    text = if (isHighlight) "Highlight colour" else "Text colour",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            HorizontalDivider(modifier = Modifier.padding(bottom = 12.dp))
+            GoogleDocsColorGridPicker(
+                selectedHex = if (isHighlight) selectedHighlight else selectedTextColor,
+                allowNone = isHighlight
+            ) { hex ->
+                if (isHighlight) {
+                    selectedHighlight = hex
+                    controller.exec("hiliteColor", hex)
+                } else {
+                    selectedTextColor = hex
+                    controller.exec("foreColor", hex)
+                }
+                showTextColorDialog = false
+                showHighlightDialog = false
+            }
+            Spacer(Modifier.height(16.dp))
+        }
+        return
+    }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -512,35 +553,7 @@ private fun GoogleDocsFormatPanelBody(
         }
     }
 
-    if (showTextColorDialog) {
-        AlertDialog(
-            onDismissRequest = { showTextColorDialog = false },
-            title = { Text("Text colour") },
-            text = {
-                GoogleDocsColorGridPicker(selectedHex = selectedTextColor, allowNone = false) { hex ->
-                    selectedTextColor = hex
-                    controller.exec("foreColor", hex)
-                    showTextColorDialog = false
-                }
-            },
-            confirmButton = { TextButton(onClick = { showTextColorDialog = false }) { Text("Close") } }
-        )
-    }
 
-    if (showHighlightDialog) {
-        AlertDialog(
-            onDismissRequest = { showHighlightDialog = false },
-            title = { Text("Highlight colour") },
-            text = {
-                GoogleDocsColorGridPicker(selectedHex = selectedHighlight, allowNone = true) { hex ->
-                    selectedHighlight = hex
-                    controller.exec("hiliteColor", hex)
-                    showHighlightDialog = false
-                }
-            },
-            confirmButton = { TextButton(onClick = { showHighlightDialog = false }) { Text("Close") } }
-        )
-    }
 }
 
 @Composable
