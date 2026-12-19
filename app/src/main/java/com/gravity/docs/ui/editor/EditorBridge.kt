@@ -265,6 +265,7 @@ class EditorController {
 
     fun styleImage(borderColor: String, borderWidthPx: Int, borderStyle: String, widthPct: Int) =
         eval("window.GravityEditor && window.GravityEditor.styleImage(${q(borderColor)}, $borderWidthPx, ${q(borderStyle)}, $widthPct);")
+    fun setImageWrap(mode: String) = eval("window.GravityEditor && window.GravityEditor.setImageWrap(${q(mode)});")
     fun resetImage() = eval("window.GravityEditor && window.GravityEditor.resetImage();")
     fun deleteImage() = eval("window.GravityEditor && window.GravityEditor.deleteImage();")
 
