@@ -24,16 +24,11 @@ interface DocumentDao {
     @Query("SELECT * FROM documents WHERE isTrashed = 1 ORDER BY trashedAt DESC")
     fun observeTrashedDocuments(): Flow<List<DocumentEntity>>
 
-    @Query("SELECT DISTINCT d.* FROM documents d LEFT JOIN document_tabs t ON d.id = t.documentId WHERE d.isTrashed = 0 AND (d.title LIKE '%' || :query || '%' OR d.previewSnippet LIKE '%' || :query || '%' OR d.folderName LIKE '%' || :query || '%' OR t.contentHtml LIKE '%' || :query || '%') ORDER BY d.lastOpenedAt DESC")
+    @Query("SELECT * FROM documents WHERE isTrashed = 0 AND (title LIKE '%' || :query || '%' OR previewSnippet LIKE '%' || :query || '%' OR folderName LIKE '%' || :query || '%') ORDER BY lastOpenedAt DESC")
     fun searchDocuments(query: String): Flow<List<DocumentEntity>>
-
-
-    @Query("SELECT DISTINCT d.* FROM documents d INNER JOIN document_tabs t ON d.id = t.documentId WHERE d.isTrashed = 0 AND d.id != :docId AND t.contentHtml LIKE '%gravity://doc/' || :docId || '%'")
-    fun observeBacklinks(docId: String): Flow<List<DocumentEntity>>
 
     @Query("SELECT * FROM documents WHERE id = :id LIMIT 1")
     suspend fun getDocumentById(id: String): DocumentEntity?
-
 
     @Query("SELECT * FROM documents WHERE id = :id LIMIT 1")
     fun observeDocumentById(id: String): Flow<DocumentEntity?>
