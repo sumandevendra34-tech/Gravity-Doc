@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.CheckBox
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HorizontalRule
@@ -56,6 +57,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,6 +79,10 @@ import com.gravity.docs.data.local.entity.CommentEntity
 import com.gravity.docs.data.local.entity.DocumentEntity
 import com.gravity.docs.util.ExportFormat
 import org.json.JSONArray
+import java.util.Locale
+import java.util.Date
+import java.text.SimpleDateFormat
+import androidx.activity.compose.BackHandler
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -940,5 +947,101 @@ private fun MiniPageThumb(numText: String, isTop: Boolean) {
                 }
             }
         }
+    }
+}
+
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DocumentDetailsFullScreen(
+    doc: DocumentEntity,
+    tabCount: Int,
+    stats: DocumentStats,
+    onDismiss: () -> Unit
+) {
+    BackHandler(onBack = onDismiss)
+    val fmt = remember { SimpleDateFormat("d MMM yyyy, h:mm a", Locale.getDefault()) }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Details", fontWeight = FontWeight.Medium) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 16.dp)
+                ) {
+                    Icon(
+                        Icons.Default.Description,
+                        contentDescription = null,
+                        tint = Color(0xFF4285F4),
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text(
+                            text = doc.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "Gravity Document",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+                HorizontalDivider()
+                DetailsRow("Type", doc.fileType)
+                DetailsRow("Location", doc.folderName.ifBlank { "On this device" })
+                DetailsRow(
+                    "Page setup",
+                    if (doc.isPageless) "Pageless" else "${doc.paperSize} • ${doc.pageOrientation.lowercase().replaceFirstChar { it.uppercase() }}"
+                )
+                DetailsRow("Document tabs", "$tabCount")
+                DetailsRow("Word count", "${stats.words} words (${stats.chars} characters)")
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                DetailsRow("Modified", fmt.format(Date(doc.updatedAt)))
+                DetailsRow("Opened", fmt.format(Date(doc.lastOpenedAt)))
+                DetailsRow("Created", fmt.format(Date(doc.createdAt)))
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                DetailsRow("Offline access", "Available offline")
+                DetailsRow("Starred", if (doc.isStarred) "Yes" else "No")
+                Spacer(Modifier.height(24.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun DetailsRow(label: String, value: String) {
+    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp)) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }
