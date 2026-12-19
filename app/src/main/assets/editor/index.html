@@ -251,8 +251,72 @@
     cursor: pointer;
   }
   #editor img.gravity-img-selected {
-    outline: 2.5px solid #1a73e8;
-    outline-offset: 2px;
+    outline: 2px solid #1a73e8;
+    outline-offset: 1px;
+  }
+  #editor img.gravity-img-wrap {
+    float: left;
+    margin: 4px 14px 8px 0;
+  }
+  #editor img.gravity-img-break {
+    display: block;
+    margin: 12px auto;
+    float: none;
+  }
+  #editor td.gravity-cell-selected, #editor th.gravity-cell-selected {
+    background: rgba(26, 115, 232, 0.16) !important;
+    outline: 1.5px solid #1a73e8;
+    outline-offset: -1px;
+  }
+  /* Image 8-handle drag-resize overlay + Text wrap pill */
+  #gravity-image-overlay {
+    position: absolute;
+    z-index: 26;
+    display: none;
+    pointer-events: none;
+    border: 2px solid #1a73e8;
+  }
+  .gi-handle {
+    position: absolute;
+    width: 12px;
+    height: 12px;
+    background: #1a73e8;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    pointer-events: auto;
+    touch-action: none;
+    transform: translate(-50%, -50%);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+  #gravity-image-pill {
+    position: absolute;
+    z-index: 32;
+    display: none;
+    align-items: center;
+    background: #202124;
+    color: #f1f3f4;
+    border: 1px solid #3c4043;
+    border-radius: 20px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+    overflow: hidden;
+    font-family: Roboto, Arial, sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+  .gi-pill-btn {
+    padding: 7px 11px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .gi-pill-btn.active {
+    background: rgba(138, 180, 248, 0.25);
+    color: #8ab4f8;
+  }
+  .gi-pill-div {
+    width: 1px;
+    height: 16px;
+    background: rgba(255, 255, 255, 0.2);
   }
   #editor ul.gravity-checklist { list-style: none; padding-left: 4px; }
   #editor ul.gravity-checklist li { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 6px; }
@@ -657,6 +721,8 @@
     #gravity-hf-bar,
     #gravity-page-pill,
     #gravity-suggest-popover,
+    #gravity-image-overlay,
+    #gravity-image-pill,
     #table-overlay {
       display: none !important;
     }
@@ -697,6 +763,16 @@
         <button class="gs-btn gs-btn-reject" id="gs-btn-reject">&#10005; Reject</button>
         <button class="gs-btn gs-btn-accept" id="gs-btn-accept">&#10003; Accept</button>
       </div>
+    </div>
+    <div id="gravity-image-overlay"></div>
+    <div id="gravity-image-pill">
+      <div class="gi-pill-btn" data-wrap="inline">In line</div>
+      <div class="gi-pill-div"></div>
+      <div class="gi-pill-btn" data-wrap="wrap">Wrap text</div>
+      <div class="gi-pill-div"></div>
+      <div class="gi-pill-btn" data-wrap="break">Break text</div>
+      <div class="gi-pill-div"></div>
+      <div class="gi-pill-btn" data-wrap="delete" style="color:#f28b82;">Delete</div>
     </div>
     <div id="table-overlay"></div>
   </div>
@@ -768,6 +844,8 @@
   const gmColorRow = document.getElementById('gm-color-row');
   const gmSizeRow = document.getElementById('gm-size-row');
   const tableOverlay = document.getElementById('table-overlay');
+  const imageOverlay = document.getElementById('gravity-image-overlay');
+  const imagePill = document.getElementById('gravity-image-pill');
   const suggestPopover = document.getElementById('gravity-suggest-popover');
   const suggestPopTitle = document.getElementById('gs-pop-title');
   const suggestPopPreview = document.getElementById('gs-pop-preview');
@@ -1646,7 +1724,102 @@
   function hideTableOverlay() {
     tableOverlay.style.display = 'none';
     tableOverlay.innerHTML = '';
+    editor.querySelectorAll('.gravity-cell-selected').forEach(el => el.classList.remove('gravity-cell-selected'));
   }
+
+  function hideImageOverlay() {
+    imageOverlay.style.display = 'none';
+    imageOverlay.innerHTML = '';
+    imagePill.style.display = 'none';
+  }
+
+  function renderImageOverlay(img) {
+    if (!img || !editor.contains(img) || !isEditable || isDrawingMode) {
+      hideImageOverlay();
+      return;
+    }
+    const hostRect = pageHost.getBoundingClientRect();
+    const r = img.getBoundingClientRect();
+    const left = r.left - hostRect.left;
+    const top = r.top - hostRect.top;
+
+    imageOverlay.style.display = 'block';
+    imageOverlay.style.left = left + 'px';
+    imageOverlay.style.top = top + 'px';
+    imageOverlay.style.width = r.width + 'px';
+    imageOverlay.style.height = r.height + 'px';
+    imageOverlay.innerHTML = '';
+
+    const handles = [
+      { x: 0, y: 0, dx: -1 }, { x: 50, y: 0, dx: 0 }, { x: 100, y: 0, dx: 1 },
+      { x: 0, y: 50, dx: -1 },                         { x: 100, y: 50, dx: 1 },
+      { x: 0, y: 100, dx: -1 }, { x: 50, y: 100, dx: 0 }, { x: 100, y: 100, dx: 1 }
+    ];
+    handles.forEach(h => {
+      const dot = document.createElement('div');
+      dot.className = 'gi-handle';
+      dot.style.left = h.x + '%';
+      dot.style.top = h.y + '%';
+      let startX = 0, startY = 0, startW = r.width;
+      const onMove = (ev) => {
+        const pt = ev.touches ? ev.touches[0] : ev;
+        const delta = h.dx !== 0 ? (pt.clientX - startX) * h.dx : (pt.clientY - startY);
+        const maxW = Math.max(120, editor.clientWidth - 36);
+        const nextW = Math.max(48, Math.min(maxW, Math.round(startW + delta)));
+        img.style.width = nextW + 'px';
+        img.style.height = 'auto';
+        renderImageOverlay(img);
+      };
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove);
+        window.removeEventListener('mouseup', onUp);
+        window.removeEventListener('touchmove', onMove);
+        window.removeEventListener('touchend', onUp);
+        commitHistorySnapshot();
+        scheduleSave();
+      };
+      const onDown = (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const pt = ev.touches ? ev.touches[0] : ev;
+        startX = pt.clientX;
+        startY = pt.clientY;
+        startW = img.getBoundingClientRect().width;
+        window.addEventListener('mousemove', onMove);
+        window.addEventListener('mouseup', onUp);
+        window.addEventListener('touchmove', onMove, { passive: false });
+        window.addEventListener('touchend', onUp);
+      };
+      dot.addEventListener('mousedown', onDown);
+      dot.addEventListener('touchstart', onDown, { passive: false });
+      imageOverlay.appendChild(dot);
+    });
+
+    const curWrap = img.classList.contains('gravity-img-wrap') ? 'wrap'
+      : img.classList.contains('gravity-img-break') ? 'break' : 'inline';
+    imagePill.querySelectorAll('.gi-pill-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-wrap') === curWrap);
+    });
+    imagePill.style.display = 'flex';
+    const popW = imagePill.offsetWidth || 260;
+    const hostW = pageHost.clientWidth || 360;
+    const popLeft = Math.max(8, Math.min(hostW - popW - 8, left + r.width / 2 - popW / 2));
+    imagePill.style.left = popLeft + 'px';
+    imagePill.style.top = (top + r.height + 10) + 'px';
+  }
+
+  imagePill.querySelectorAll('.gi-pill-btn').forEach(btn => {
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      const mode = btn.getAttribute('data-wrap');
+      if (mode === 'delete') {
+        api.deleteImage();
+        hideImageOverlay();
+      } else {
+        api.setImageWrap(mode);
+      }
+    });
+  });
 
   function renderTableOverlay(table, cell) {
     if (!table || !isEditable || isDrawingMode || activeHfZone) {
@@ -1677,9 +1850,13 @@
         bar.style.height = '14px';
         bar.addEventListener('mousedown', e => e.preventDefault());
         bar.addEventListener('click', () => {
+          editor.querySelectorAll('.gravity-cell-selected').forEach(el => el.classList.remove('gravity-cell-selected'));
+          Array.from(table.rows).forEach(r => {
+            if (r.cells[idx]) r.cells[idx].classList.add('gravity-cell-selected');
+          });
           activeTableCell = c;
-          c.focus && c.focus();
           renderTableOverlay(table, c);
+          emitSelectionState();
         });
         tableOverlay.appendChild(bar);
 
@@ -1734,9 +1911,12 @@
       bar.style.height = rr.height + 'px';
       bar.addEventListener('mousedown', e => e.preventDefault());
       bar.addEventListener('click', () => {
+        editor.querySelectorAll('.gravity-cell-selected').forEach(el => el.classList.remove('gravity-cell-selected'));
+        Array.from(r.cells).forEach(cellEl => cellEl.classList.add('gravity-cell-selected'));
         if (r.cells[0]) {
           activeTableCell = r.cells[0];
           renderTableOverlay(table, r.cells[0]);
+          emitSelectionState();
         }
       });
       tableOverlay.appendChild(bar);
@@ -1882,9 +2062,11 @@
       editor.querySelectorAll('img.gravity-img-selected').forEach(i => i.classList.remove('gravity-img-selected'));
       activeImage = ev.target;
       activeImage.classList.add('gravity-img-selected');
+      renderImageOverlay(activeImage);
     } else {
       if (activeImage) activeImage.classList.remove('gravity-img-selected');
       activeImage = null;
+      hideImageOverlay();
     }
     const cell = getClosestElement(ev.target, 'td, th');
     if (cell) {
@@ -2073,6 +2255,7 @@
       if (!isEditable) {
         closeHeaderFooter();
         hideTableOverlay();
+        hideImageOverlay();
         clearMarkupSelection();
         editor.setAttribute('contenteditable', 'false');
       } else if (!isDrawingMode) {
@@ -2711,11 +2894,23 @@
       scheduleSave();
     },
 
+    setImageWrap(mode) {
+      if (!activeImage || !editor.contains(activeImage)) return;
+      commitHistorySnapshot();
+      activeImage.classList.remove('gravity-img-wrap', 'gravity-img-break');
+      if (mode === 'wrap') activeImage.classList.add('gravity-img-wrap');
+      else if (mode === 'break') activeImage.classList.add('gravity-img-break');
+      renderImageOverlay(activeImage);
+      commitHistorySnapshot();
+      scheduleSave();
+    },
+
     deleteImage() {
       if (!activeImage || !editor.contains(activeImage)) return;
       commitHistorySnapshot();
       activeImage.remove();
       activeImage = null;
+      hideImageOverlay();
       commitHistorySnapshot();
       scheduleSave();
       emitSelectionState();
@@ -2748,11 +2943,14 @@
       commitHistorySnapshot();
       headerZone.querySelectorAll('.gravity-page-num').forEach(n => n.remove());
       footerZone.querySelectorAll('.gravity-page-num').forEach(n => n.remove());
+      const isTop = String(position || '').startsWith('top');
+      const skipFirst = String(position || '').includes('skip_first');
       const div = document.createElement('div');
       div.className = 'gravity-page-num';
       div.setAttribute('contenteditable', 'false');
-      div.textContent = '1';
-      if (position === 'top') headerZone.appendChild(div);
+      if (skipFirst) div.setAttribute('data-skip-first', 'true');
+      div.textContent = skipFirst ? '2' : '1';
+      if (isTop) headerZone.appendChild(div);
       else footerZone.appendChild(div);
       syncHfVisibilityClasses();
       commitHistorySnapshot();
