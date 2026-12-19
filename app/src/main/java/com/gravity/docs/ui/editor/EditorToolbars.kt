@@ -93,6 +93,8 @@ fun EditorTopActionBar(
     subtitle: String? = null,
     isEditMode: Boolean,
     isMarkupMode: Boolean,
+    canUndo: Boolean = true,
+    canRedo: Boolean = true,
     commentCount: Int,
     onBack: () -> Unit,
     onDoneEdit: () -> Unit,
@@ -171,15 +173,15 @@ fun EditorTopActionBar(
         },
         actions = {
             if (isMarkupMode) {
-                IconButton(onClick = onUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
-                IconButton(onClick = onRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
+                IconButton(onClick = onUndo, enabled = canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
+                IconButton(onClick = onRedo, enabled = canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
                 IconButton(onClick = onOpenComments) {
                     Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = "Comments ($commentCount)")
                 }
                 IconButton(onClick = onOpenMore) { Icon(Icons.Default.MoreVert, contentDescription = "More") }
             } else if (isEditMode) {
-                IconButton(onClick = onUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
-                IconButton(onClick = onRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
+                IconButton(onClick = onUndo, enabled = canUndo) { Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Undo") }
+                IconButton(onClick = onRedo, enabled = canRedo) { Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = "Redo") }
                 IconButton(onClick = onOpenInsert) { Icon(Icons.Default.Add, contentDescription = "Insert") }
                 IconButton(onClick = onOpenComments) {
                     Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = "Comments ($commentCount)")
@@ -653,8 +655,8 @@ fun TabletSegmentedFormattingBar(
         verticalAlignment = Alignment.CenterVertically
     ) {
         PillGroup {
-            QuickToggleIcon(Icons.AutoMirrored.Filled.Undo, "Undo", false) { controller.exec("undo") }
-            QuickToggleIcon(Icons.AutoMirrored.Filled.Redo, "Redo", false) { controller.exec("redo") }
+            QuickToggleIcon(Icons.AutoMirrored.Filled.Undo, "Undo", false) { controller.undo() }
+            QuickToggleIcon(Icons.AutoMirrored.Filled.Redo, "Redo", false) { controller.redo() }
         }
 
         Box {
