@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.BorderStroke
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -70,6 +73,8 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -476,28 +481,63 @@ fun HomeScreen(
                         }
                     }
                 } else if (settings.isGridView) {
+                    val grouped = remember(documents, settings.sortOrder) {
+                        groupDocumentsByDateBucket(documents, settings.sortOrder)
+                    }
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 158.dp),
-                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 92.dp),
+                        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 92.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        items(documents, key = { it.id }) { doc ->
-                            DocumentGridCard(
-                                doc = doc,
-                                onClick = { if (!doc.isTrashed) onOpenDocument(doc.id) },
-                                onMoreClick = { selectedDocForMenu = doc }
-                            )
+                        grouped.forEach { (bucketLabel, bucketDocs) ->
+                            if (bucketLabel.isNotEmpty()) {
+                                item(
+                                    key = "hdr_$bucketLabel",
+                                    span = { GridItemSpan(maxLineSpan) }
+                                ) {
+                                    Text(
+                                        text = bucketLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(top = 6.dp, bottom = 2.dp, start = 2.dp)
+                                    )
+                                }
+                            }
+                            items(bucketDocs, key = { it.id }) { doc ->
+                                DocumentGridCard(
+                                    doc = doc,
+                                    onClick = { if (!doc.isTrashed) onOpenDocument(doc.id) },
+                                    onMoreClick = { selectedDocForMenu = doc }
+                                )
+                            }
                         }
                     }
                 } else {
+                    val grouped = remember(documents, settings.sortOrder) {
+                        groupDocumentsByDateBucket(documents, settings.sortOrder)
+                    }
                     LazyColumn(contentPadding = PaddingValues(bottom = 92.dp)) {
-                        items(documents, key = { it.id }) { doc ->
-                            DocumentListRow(
-                                doc = doc,
-                                onClick = { if (!doc.isTrashed) onOpenDocument(doc.id) },
-                                onMoreClick = { selectedDocForMenu = doc }
-                            )
+                        grouped.forEach { (bucketLabel, bucketDocs) ->
+                            if (bucketLabel.isNotEmpty()) {
+                                item(key = "lhdr_$bucketLabel") {
+                                    Text(
+                                        text = bucketLabel,
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                    )
+                                }
+                            }
+                            items(bucketDocs, key = { it.id }) { doc ->
+                                DocumentListRow(
+                                    doc = doc,
+                                    onClick = { if (!doc.isTrashed) onOpenDocument(doc.id) },
+                                    onMoreClick = { selectedDocForMenu = doc }
+                                )
+                            }
                         }
                     }
                 }
@@ -689,32 +729,13 @@ fun HomeScreen(
     }
 
     if (showTemplateSheet) {
-        ModalBottomSheet(onDismissRequest = { showTemplateSheet = false }) {
-            Column(modifier = Modifier.padding(bottom = 28.dp)) {
-                Text(
-                    "Choose template",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
-                )
-                HorizontalDivider()
-                LazyColumn {
-                    items(TemplateLibrary.templates, key = { it.id }) { tpl ->
-                        ListItem(
-                            headlineContent = { Text(tpl.name, fontWeight = FontWeight.Medium) },
-                            supportingContent = { Text("${tpl.category} • ${tpl.description}") },
-                            leadingContent = {
-                                Icon(Icons.Default.Description, null, tint = MaterialTheme.colorScheme.primary)
-                            },
-                            modifier = Modifier.clickable {
-                                showTemplateSheet = false
-                                viewModel.createFromTemplate(tpl, onOpenDocument)
-                            }
-                        )
-                    }
-                }
-            }
-        }
+        TemplateGalleryFullScreen(
+            onSelectTemplate = { tpl ->
+                showTemplateSheet = false
+                viewModel.createFromTemplate(tpl, onOpenDocument)
+            },
+            onDismiss = { showTemplateSheet = false }
+        )
     }
 }
 
@@ -824,30 +845,207 @@ private fun DocumentGridCard(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            Box(
+            val pageTint = remember(doc.pageColorHex) {
+                runCatching { Color(android.graphics.Color.parseColor(doc.pageColorHex)) }
+                    .getOrDefault(Color.White)
+            }
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = if (doc.previewSnippet.isBlank()) MaterialTheme.colorScheme.surface else pageTint,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(end = 6.dp)
-                    .height(104.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (doc.previewSnippet.isBlank()) MaterialTheme.colorScheme.surface else Color.White)
-                    .padding(10.dp)
+                    .height(112.dp)
             ) {
                 if (doc.previewSnippet.isBlank()) {
-                    Icon(
-                        Icons.Default.Description,
-                        contentDescription = null,
-                        tint = Color(0xFF4285F4),
-                        modifier = Modifier.size(34.dp).align(Alignment.Center)
-                    )
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Description,
+                            contentDescription = null,
+                            tint = Color(0xFF4285F4),
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
                 } else {
-                    Text(
-                        text = doc.previewSnippet,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color(0xFF202124),
-                        maxLines = 6,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 10.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = doc.title,
+                            fontSize = 9.5.sp,
+                            lineHeight = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF202124),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = doc.previewSnippet,
+                            fontSize = 7.8.sp,
+                            lineHeight = 10.5.sp,
+                            color = Color(0xFF3C4043),
+                            maxLines = 7,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+private fun groupDocumentsByDateBucket(
+    docs: List<DocumentEntity>,
+    sortOrder: SortOrder
+): List<Pair<String, List<DocumentEntity>>> {
+    if (sortOrder == SortOrder.TITLE_ASC) {
+        return listOf("" to docs)
+    }
+    val nowCal = Calendar.getInstance()
+    val todayYear = nowCal.get(Calendar.YEAR)
+    val todayDay = nowCal.get(Calendar.DAY_OF_YEAR)
+    val todayMonth = nowCal.get(Calendar.MONTH)
+
+    fun bucketFor(ts: Long): String {
+        val c = Calendar.getInstance().apply { timeInMillis = ts }
+        val y = c.get(Calendar.YEAR)
+        val d = c.get(Calendar.DAY_OF_YEAR)
+        val m = c.get(Calendar.MONTH)
+        return when {
+            y == todayYear && d == todayDay -> "Today"
+            y == todayYear && d == todayDay - 1 -> "Yesterday"
+            y == todayYear && (todayDay - d) in 2..7 -> "Earlier this week"
+            y == todayYear && m == todayMonth -> "Earlier this month"
+            else -> "Older"
+        }
+    }
+
+    val order = listOf("Today", "Yesterday", "Earlier this week", "Earlier this month", "Older")
+    val map = linkedMapOf<String, MutableList<DocumentEntity>>()
+    docs.forEach { doc ->
+        val ts = if (sortOrder == SortOrder.LAST_MODIFIED) doc.updatedAt else doc.lastOpenedAt
+        val key = bucketFor(ts)
+        map.getOrPut(key) { mutableListOf() }.add(doc)
+    }
+    return order.mapNotNull { k -> map[k]?.let { k to it } }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TemplateGalleryFullScreen(
+    onSelectTemplate: (com.gravity.docs.util.DocTemplate) -> Unit,
+    onDismiss: () -> Unit
+) {
+    BackHandler(onBack = onDismiss)
+    val grouped = remember { TemplateLibrary.templates.groupBy { it.category } }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Choose template", fontWeight = FontWeight.Medium) },
+                    navigationIcon = {
+                        IconButton(onClick = onDismiss) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 160.dp),
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                grouped.forEach { (category, templates) ->
+                    item(span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            text = category,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 2.dp)
+                        )
+                    }
+                    items(templates, key = { it.id }) { tpl ->
+                        Card(
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelectTemplate(tpl) }
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(118.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(10.dp)) {
+                                        Text(
+                                            text = tpl.name,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color(0xFF1A73E8),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Spacer(Modifier.height(5.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth(0.75f)
+                                                .height(4.dp)
+                                                .background(Color(0xFFDADCE0), RoundedCornerShape(2.dp))
+                                        )
+                                        Spacer(Modifier.height(4.dp))
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(3.dp)
+                                                .background(Color(0xFFE8EAED), RoundedCornerShape(2.dp))
+                                        )
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            text = tpl.description,
+                                            fontSize = 8.sp,
+                                            lineHeight = 10.5.sp,
+                                            color = Color(0xFF5F6368),
+                                            maxLines = 4,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    text = tpl.name,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = tpl.category,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
