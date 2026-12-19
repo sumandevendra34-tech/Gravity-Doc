@@ -1,14 +1,13 @@
 package com.gravity.docs.ui.editor
 
 import android.annotation.SuppressLint
-import android.graphics.Bitmap
-import android.util.Base64
-import java.io.ByteArrayOutputStream
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -18,11 +17,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
-import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -31,40 +28,27 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.AutoFixHigh
-import androidx.compose.material.icons.filled.AccountTree
-import androidx.compose.material.icons.filled.CameraAlt
-import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Draw
-import androidx.compose.material.icons.filled.Functions
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Switch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -78,22 +62,27 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.gravity.docs.util.ExportFormat
+import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -104,7 +93,7 @@ import java.util.Locale
 fun EditorScreen(
     viewModel: EditorViewModel,
     autoSnapshotOnExit: Boolean,
-    onOpenDocument: (String) -> Unit,
+    onOpenDocument: (String) -> Unit = {},
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -114,11 +103,11 @@ fun EditorScreen(
     val tabs by viewModel.tabs.collectAsState()
     val activeTabId by viewModel.activeTabId.collectAsState()
     val comments by viewModel.comments.collectAsState()
-    val snapshots by viewModel.snapshots.collectAsState()
     val isEditMode by viewModel.isEditMode.collectAsState()
     val isSuggesting by viewModel.isSuggestingMode.collectAsState()
     val darkOverride by viewModel.darkCanvasOverride.collectAsState()
     val selectionState by viewModel.selectionState.collectAsState()
+    val markupState by viewModel.markupState.collectAsState()
     val stats by viewModel.stats.collectAsState()
     val outline by viewModel.outline.collectAsState()
     val findState by viewModel.findState.collectAsState()
@@ -126,47 +115,43 @@ fun EditorScreen(
     val lineSpacing by viewModel.lineSpacing.collectAsState()
     val statusMessage by viewModel.statusMessage.collectAsState()
     val atTrigger by viewModel.atTriggerSignal.collectAsState()
-    val slashTrigger by viewModel.slashTriggerSignal.collectAsState()
-    val wikiTrigger by viewModel.wikiTriggerSignal.collectAsState()
-    val allDocs by viewModel.allDocuments.collectAsState()
-    val backlinks by viewModel.backlinks.collectAsState()
 
     val systemDark = isSystemInDarkTheme()
     val isDarkCanvas = darkOverride ?: systemDark
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.firstOrNull()
 
     var showFormatSheet by remember { mutableStateOf(false) }
+    var showTextColorSheet by remember { mutableStateOf(false) }
+    var showHighlightColorSheet by remember { mutableStateOf(false) }
+    var showTabsSheet by remember { mutableStateOf(false) }
     var isWideLayout by remember { mutableStateOf(false) }
     var isWebViewLoaded by remember { mutableStateOf(false) }
     var hasAutoEnteredEdit by remember { mutableStateOf(false) }
+    var savedSubtitle by remember { mutableStateOf<String?>(null) }
+
     val pageAlpha by animateFloatAsState(
         targetValue = if (isWebViewLoaded) 1f else 0f,
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "pageAlpha"
     )
     val pageScale by animateFloatAsState(
-        targetValue = if (isWebViewLoaded) 1f else 0.97f,
-        animationSpec = tween(durationMillis = 280, easing = FastOutSlowInEasing),
+        targetValue = if (isWebViewLoaded) 1f else 0.98f,
+        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
         label = "pageScale"
     )
-    var showSmartSheet by remember { mutableStateOf(false) }
-    var latexEditDialogState by remember { mutableStateOf<LatexEditRequest?>(null) }
-    var showCodeDiagramDialog by remember { mutableStateOf(false) }
-    var showRenderDesignDialog by remember { mutableStateOf(false) }
+
     var showInsertSheet by remember { mutableStateOf(false) }
-    var showMoreSheet by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
     var showOutlineSheet by remember { mutableStateOf(false) }
     var showCommentsSheet by remember { mutableStateOf(false) }
-    var showHistorySheet by remember { mutableStateOf(false) }
     var showFindBar by remember { mutableStateOf(false) }
     var showPageSetupDialog by remember { mutableStateOf(false) }
     var showWordCountDialog by remember { mutableStateOf(false) }
     var showDetailsDialog by remember { mutableStateOf(false) }
-    var showBacklinksSheet by remember { mutableStateOf(false) }
     var showLeftTabsPanel by remember { mutableStateOf(false) }
     var insertTableInline by remember { mutableStateOf(false) }
-    var inlineTblCols by remember { mutableStateOf(3) }
-    var inlineTblRows by remember { mutableStateOf(3) }
+    var inlineTblCols by remember { mutableIntStateOf(3) }
+    var inlineTblRows by remember { mutableIntStateOf(3) }
     var showExportDialog by remember { mutableStateOf(false) }
     var showRenameDialog by remember { mutableStateOf(false) }
     var showLinkDialog by remember { mutableStateOf(false) }
@@ -185,14 +170,7 @@ fun EditorScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
-            runCatching {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                if (bytes != null) {
-                    val mime = context.contentResolver.getType(uri) ?: "image/jpeg"
-                    val b64 = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                    viewModel.controller.insertImage("data:$mime;base64,$b64")
-                }
-            }
+            viewModel.insertImageFromUri(context, uri)
         }
     }
 
@@ -200,12 +178,7 @@ fun EditorScreen(
         contract = ActivityResultContracts.TakePicturePreview()
     ) { bitmap ->
         if (bitmap != null) {
-            runCatching {
-                val baos = ByteArrayOutputStream()
-                bitmap.compress(Bitmap.CompressFormat.JPEG, 88, baos)
-                val b64 = Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
-                viewModel.controller.insertImage("data:image/jpeg;base64,$b64")
-            }
+            viewModel.insertImageFromBitmap(bitmap)
         }
     }
 
@@ -213,6 +186,28 @@ fun EditorScreen(
         statusMessage?.let {
             snackbarHostState.showSnackbar(it)
             viewModel.clearStatusMessage()
+        }
+    }
+
+    LaunchedEffect(savedSubtitle) {
+        if (savedSubtitle != null) {
+            delay(2600)
+            savedSubtitle = null
+        }
+    }
+
+    BackHandler {
+        when {
+            showMoreMenu -> showMoreMenu = false
+            markupState.isDrawing -> viewModel.toggleMarkupsMode(false)
+            showFindBar -> {
+                viewModel.controller.clearFind()
+                showFindBar = false
+            }
+            else -> {
+                viewModel.flushBeforeExit()
+                onBack()
+            }
         }
     }
 
@@ -227,664 +222,547 @@ fun EditorScreen(
             }
         }
 
-    Scaffold(
-        modifier = Modifier.imePadding(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-        topBar = {
-            Column {
-                if (isWideScreen) {
-                    val setEditingMode: () -> Unit = {
-                        if (!isEditMode) viewModel.enterEditMode()
-                        if (isSuggesting) viewModel.toggleSuggestingMode()
-                    }
-                    val setViewingMode: () -> Unit = {
-                        showFormatSheet = false
-                        showInsertSheet = false
-                        if (isSuggesting) viewModel.toggleSuggestingMode()
-                        viewModel.exitEditMode(autoSnapshotOnExit)
-                    }
-                    val setSuggestingMode: () -> Unit = {
-                        if (!isEditMode) viewModel.enterEditMode()
-                        if (!isSuggesting) viewModel.toggleSuggestingMode()
-                    }
-                    TabletTopActionBar(
-                        title = doc?.title ?: "Untitled document",
-                        subtitle = if (isEditMode) "All changes saved locally" else "Viewing",
-                        isEditMode = isEditMode,
-                        isSuggesting = isSuggesting,
-                        onBack = onBack,
-                        onRenameClick = {
-                            renameDraft = doc?.title ?: ""
-                            showRenameDialog = true
-                        },
-                        onSetEditingMode = setEditingMode,
-                        onSetViewingMode = setViewingMode,
-                        onSetSuggestingMode = setSuggestingMode,
-                        onOpenInsert = { showInsertSheet = true },
-                        onOpenComments = { showFormatSheet = false; showSmartSheet = false; showOutlineSheet = false; showCommentsSheet = !showCommentsSheet },
-                        onShareExport = { showExportDialog = true },
-                        onOpenSmartTools = {
-                            showFormatSheet = false; showOutlineSheet = false; showCommentsSheet = false
-                            showSmartSheet = !showSmartSheet
-                        },
-                        onOpenMore = { showMoreSheet = true },
-                        insertDropdownContent = {
-                            DropdownMenu(expanded = showInsertSheet && isWideScreen, onDismissRequest = { showInsertSheet = false; insertTableInline = false }) {
-                                if (insertTableInline) {
-                                    Column(modifier = Modifier.width(230.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { insertTableInline = false }) {
-                                            Text("← Table", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        Box(modifier = Modifier.fillMaxSize()) {
+            Scaffold(
+                modifier = Modifier.imePadding(),
+                snackbarHost = { SnackbarHost(snackbarHostState) },
+                topBar = {
+                    Column {
+                        if (isWideScreen) {
+                            val setEditingMode: () -> Unit = {
+                                if (!isEditMode) viewModel.enterEditMode()
+                                if (isSuggesting) viewModel.toggleSuggestingMode()
+                            }
+                            val setViewingMode: () -> Unit = {
+                                showFormatSheet = false
+                                showInsertSheet = false
+                                if (isSuggesting) viewModel.toggleSuggestingMode()
+                                viewModel.exitEditMode(autoSnapshotOnExit)
+                            }
+                            val setSuggestingMode: () -> Unit = {
+                                if (!isEditMode) viewModel.enterEditMode()
+                                if (!isSuggesting) viewModel.toggleSuggestingMode()
+                            }
+                            TabletTopActionBar(
+                                title = doc?.title ?: "Untitled document",
+                                subtitle = if (isEditMode) "All changes saved" else "Viewing",
+                                isEditMode = isEditMode,
+                                isSuggesting = isSuggesting,
+                                onBack = { viewModel.flushBeforeExit(); onBack() },
+                                onRenameClick = {
+                                    renameDraft = doc?.title ?: ""
+                                    showRenameDialog = true
+                                },
+                                onSetEditingMode = setEditingMode,
+                                onSetViewingMode = setViewingMode,
+                                onSetSuggestingMode = setSuggestingMode,
+                                onOpenInsert = { showInsertSheet = true },
+                                onOpenComments = { showFormatSheet = false; showOutlineSheet = false; showCommentsSheet = !showCommentsSheet },
+                                onShareExport = { showExportDialog = true },
+                                onOpenMore = { showMoreMenu = true },
+                                insertDropdownContent = {
+                                    DropdownMenu(
+                                        expanded = showInsertSheet && isWideScreen,
+                                        onDismissRequest = { showInsertSheet = false; insertTableInline = false }
+                                    ) {
+                                        if (insertTableInline) {
+                                            Column(modifier = Modifier.width(230.dp).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { insertTableInline = false }) {
+                                                    Text("← Table", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                                }
+                                                HorizontalDivider()
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("Columns")
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        TextButton(onClick = { if (inlineTblCols > 1) inlineTblCols-- }) { Text("−") }
+                                                        Text("$inlineTblCols", fontWeight = FontWeight.Bold)
+                                                        TextButton(onClick = { if (inlineTblCols < 10) inlineTblCols++ }) { Text("+") }
+                                                    }
+                                                }
+                                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                                    Text("Rows")
+                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                        TextButton(onClick = { if (inlineTblRows > 1) inlineTblRows-- }) { Text("−") }
+                                                        Text("$inlineTblRows", fontWeight = FontWeight.Bold)
+                                                        TextButton(onClick = { if (inlineTblRows < 20) inlineTblRows++ }) { Text("+") }
+                                                    }
+                                                }
+                                                Button(
+                                                    onClick = {
+                                                        viewModel.controller.insertTable(inlineTblRows, inlineTblCols)
+                                                        insertTableInline = false; showInsertSheet = false
+                                                    },
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) { Text("Insert table") }
+                                            }
+                                        } else {
+                                            DropdownMenuItem(text = { Text("Link") }, onClick = {
+                                                showInsertSheet = false; linkTextDraft = selectionState.selectedText; linkUrlDraft = ""; showLinkDialog = true
+                                            })
+                                            DropdownMenuItem(text = { Text("Comment") }, onClick = {
+                                                showInsertSheet = false; showFormatSheet = false; showOutlineSheet = false; showCommentsSheet = true
+                                            })
+                                            DropdownMenuItem(text = { Text("Image (From photos)") }, onClick = {
+                                                showInsertSheet = false; photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                                            })
+                                            DropdownMenuItem(text = { Text("Image (From camera)") }, onClick = {
+                                                showInsertSheet = false; cameraLauncher.launch(null)
+                                            })
+                                            DropdownMenuItem(text = { Text("Table") }, onClick = { insertTableInline = true })
+                                            DropdownMenuItem(text = { Text("Markups") }, onClick = { showInsertSheet = false; viewModel.toggleMarkupsMode(true) })
+                                            DropdownMenuItem(text = { Text("Horizontal line") }, onClick = { showInsertSheet = false; viewModel.controller.insertHorizontalLine() })
+                                            if (doc?.isPageless != true) {
+                                                DropdownMenuItem(text = { Text("Page break") }, onClick = { showInsertSheet = false; viewModel.controller.insertPageBreak() })
+                                                DropdownMenuItem(text = { Text("Page number") }, onClick = { showInsertSheet = false; showPageNumDialog = true })
+                                            }
+                                            DropdownMenuItem(text = { Text("Footnote") }, onClick = { showInsertSheet = false; footnoteDraft = ""; showFootnoteDialog = true })
+                                        }
+                                    }
+                                },
+                                moreDropdownContent = {
+                                    DropdownMenu(expanded = showMoreMenu && isWideScreen, onDismissRequest = { showMoreMenu = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text(if (isDarkCanvas) "View in light theme" else "View in dark theme") },
+                                            onClick = { showMoreMenu = false; viewModel.toggleDarkCanvasPreview(isDarkCanvas) }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(210.dp)) {
+                                                    Text("Print layout")
+                                                    Switch(checked = doc?.printLayoutEnabled == true && doc?.isPageless != true, onCheckedChange = { viewModel.togglePrintLayout() })
+                                                }
+                                            },
+                                            onClick = { viewModel.togglePrintLayout() }
+                                        )
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(210.dp)) {
+                                                    Text("Suggest changes")
+                                                    Switch(checked = isSuggesting, onCheckedChange = { viewModel.toggleSuggestingMode() })
+                                                }
+                                            },
+                                            onClick = { viewModel.toggleSuggestingMode() }
+                                        )
+                                        if (markupState.hasMarkups) {
+                                            DropdownMenuItem(
+                                                text = {
+                                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(210.dp)) {
+                                                        Text("Show markups")
+                                                        Switch(checked = markupState.visible, onCheckedChange = { viewModel.setMarkupsVisible(it) })
+                                                    }
+                                                },
+                                                onClick = { viewModel.setMarkupsVisible(!markupState.visible) }
+                                            )
                                         }
                                         HorizontalDivider()
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Columns")
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                TextButton(onClick = { if (inlineTblCols > 1) inlineTblCols-- }) { Text("−") }
-                                                Text("$inlineTblCols", fontWeight = FontWeight.Bold)
-                                                TextButton(onClick = { if (inlineTblCols < 10) inlineTblCols++ }) { Text("+") }
-                                            }
-                                        }
-                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                            Text("Rows")
-                                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                                TextButton(onClick = { if (inlineTblRows > 1) inlineTblRows-- }) { Text("−") }
-                                                Text("$inlineTblRows", fontWeight = FontWeight.Bold)
-                                                TextButton(onClick = { if (inlineTblRows < 20) inlineTblRows++ }) { Text("+") }
-                                            }
-                                        }
-                                        androidx.compose.material3.Button(
-                                            onClick = {
-                                                viewModel.controller.insertTable(inlineTblRows, inlineTblCols)
-                                                insertTableInline = false; showInsertSheet = false
+                                        DropdownMenuItem(text = { Text("Document tabs") }, onClick = { showMoreMenu = false; showLeftTabsPanel = !showLeftTabsPanel })
+                                        DropdownMenuItem(text = { Text("Document outline") }, onClick = {
+                                            showMoreMenu = false; showFormatSheet = false; showCommentsSheet = false
+                                            viewModel.controller.requestOutline(); showOutlineSheet = true
+                                        })
+                                        DropdownMenuItem(text = { Text("Find and replace") }, onClick = { showMoreMenu = false; showFindBar = true })
+                                        DropdownMenuItem(text = { Text("Spell check") }, onClick = { showMoreMenu = false; viewModel.runSpellCheck() })
+                                        DropdownMenuItem(text = { Text("Page setup") }, onClick = { showMoreMenu = false; showPageSetupDialog = true })
+                                        DropdownMenuItem(text = { Text("Word count") }, onClick = { showMoreMenu = false; showWordCountDialog = true })
+                                        HorizontalDivider()
+                                        DropdownMenuItem(text = { Text("Make a copy") }, onClick = { showMoreMenu = false; viewModel.makeCopy() })
+                                        DropdownMenuItem(text = { Text("Share and export") }, onClick = { showMoreMenu = false; showExportDialog = true })
+                                        DropdownMenuItem(text = { Text("Print / Save as PDF") }, onClick = { showMoreMenu = false; viewModel.printDocument(context) })
+                                        DropdownMenuItem(
+                                            text = {
+                                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(210.dp)) {
+                                                    Text("Star")
+                                                    Switch(checked = doc?.isStarred == true, onCheckedChange = { viewModel.toggleStar() })
+                                                }
                                             },
-                                            modifier = Modifier.fillMaxWidth()
-                                        ) { Text("Insert table") }
+                                            onClick = { viewModel.toggleStar() }
+                                        )
+                                        DropdownMenuItem(text = { Text("Details") }, onClick = { showMoreMenu = false; showDetailsDialog = true })
                                     }
-                                } else {
-                                DropdownMenuItem(text = { Text("Link") }, onClick = {
-                                    showInsertSheet = false; linkTextDraft = selectionState.selectedText; linkUrlDraft = ""; showLinkDialog = true
-                                })
-                                DropdownMenuItem(text = { Text("Comment") }, onClick = {
-                                    showInsertSheet = false; showFormatSheet = false; showSmartSheet = false; showOutlineSheet = false; showCommentsSheet = true
-                                })
-                                DropdownMenuItem(text = { Text("Image (From photos)") }, onClick = {
-                                    showInsertSheet = false; photoPickerLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                                })
-                                DropdownMenuItem(text = { Text("Image (From camera)") }, onClick = {
-                                    showInsertSheet = false; cameraLauncher.launch(null)
-                                })
-                                DropdownMenuItem(text = { Text("Table") }, onClick = { insertTableInline = true })
-                                DropdownMenuItem(text = { Text("Markups (Draw)") }, onClick = { showInsertSheet = false; viewModel.controller.toggleMarkupsMode() })
-                                DropdownMenuItem(text = { Text("Horizontal line") }, onClick = { showInsertSheet = false; viewModel.controller.insertHorizontalLine() })
-                                if (doc?.isPageless != true) {
-                                    DropdownMenuItem(text = { Text("Page break") }, onClick = { showInsertSheet = false; viewModel.controller.insertPageBreak() })
-                                    DropdownMenuItem(text = { Text("Page number") }, onClick = { showInsertSheet = false; showPageNumDialog = true })
                                 }
-                                DropdownMenuItem(text = { Text("Footnote") }, onClick = { showInsertSheet = false; footnoteDraft = ""; showFootnoteDialog = true })
-                                DropdownMenuItem(text = { Text("Dropdown chip (@)") }, onClick = { showInsertSheet = false; viewModel.triggerAtMenu() })
-                                }
+                            )
+                            AnimatedVisibility(
+                                visible = isEditMode && isWebViewLoaded,
+                                enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
+                                exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(150))
+                            ) {
+                                TabletSegmentedFormattingBar(
+                                    state = selectionState,
+                                    fontSizePt = fontSizePt,
+                                    isSuggesting = isSuggesting,
+                                    controller = viewModel.controller,
+                                    onChangeFontSize = viewModel::changeFontSize,
+                                    onOpenFormatSheet = { showOutlineSheet = false; showCommentsSheet = false; showFormatSheet = !showFormatSheet },
+                                    onOpenInsertLink = {
+                                        linkTextDraft = selectionState.selectedText
+                                        linkUrlDraft = ""
+                                        showLinkDialog = true
+                                    },
+                                    onToggleMarkups = { viewModel.toggleMarkupsMode() },
+                                    isFormatPanelOpen = showFormatSheet,
+                                    onSetEditingMode = setEditingMode,
+                                    onSetViewingMode = setViewingMode,
+                                    onSetSuggestingMode = setSuggestingMode
+                                )
                             }
-                        },
-                        moreDropdownContent = {
-                            DropdownMenu(expanded = showMoreSheet && isWideScreen, onDismissRequest = { showMoreSheet = false }) {
-                                DropdownMenuItem(
-                                    text = { Text(if (isDarkCanvas) "View in light theme" else "View in dark theme") },
-                                    onClick = { showMoreSheet = false; viewModel.toggleDarkCanvasPreview(isDarkCanvas) }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(210.dp)) {
-                                            Text("Print layout")
-                                            Switch(checked = doc?.printLayoutEnabled == true && doc?.isPageless != true, onCheckedChange = { viewModel.togglePrintLayout() })
-                                        }
-                                    },
-                                    onClick = { viewModel.togglePrintLayout() }
-                                )
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(210.dp)) {
-                                            Text("Suggest changes")
-                                            Switch(checked = isSuggesting, onCheckedChange = { viewModel.toggleSuggestingMode() })
-                                        }
-                                    },
-                                    onClick = { viewModel.toggleSuggestingMode() }
-                                )
-                                HorizontalDivider()
-                                DropdownMenuItem(text = { Text("Document tabs") }, onClick = { showMoreSheet = false; showLeftTabsPanel = !showLeftTabsPanel })
-                                DropdownMenuItem(text = { Text("Document outline") }, onClick = {
-                                    showMoreSheet = false; showFormatSheet = false; showSmartSheet = false; showCommentsSheet = false
-                                    viewModel.controller.requestOutline(); showOutlineSheet = true
-                                })
-                                DropdownMenuItem(text = { Text("Find and replace") }, onClick = { showMoreSheet = false; showFindBar = true })
-                                DropdownMenuItem(text = { Text("Page setup") }, onClick = { showMoreSheet = false; showPageSetupDialog = true })
-                                DropdownMenuItem(text = { Text("Word count") }, onClick = { showMoreSheet = false; showWordCountDialog = true })
-                                HorizontalDivider()
-                                DropdownMenuItem(text = { Text("Share & export") }, onClick = { showMoreSheet = false; showExportDialog = true })
-                                DropdownMenuItem(text = { Text("Print / Save as PDF") }, onClick = { showMoreSheet = false; viewModel.printDocument(context) })
-                                DropdownMenuItem(text = { Text("Make a copy") }, onClick = { showMoreSheet = false; viewModel.makeCopy() })
-                                DropdownMenuItem(text = { Text("Version history") }, onClick = { showMoreSheet = false; showHistorySheet = true })
-                                DropdownMenuItem(text = { Text("Backlinks ([[Wiki-Links]])") }, onClick = { showMoreSheet = false; showBacklinksSheet = true })
-                                DropdownMenuItem(
-                                    text = {
-                                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.width(210.dp)) {
-                                            Text("Star")
-                                            Switch(checked = doc?.isStarred == true, onCheckedChange = { viewModel.toggleStar() })
-                                        }
-                                    },
-                                    onClick = { viewModel.toggleStar() }
-                                )
-                                DropdownMenuItem(text = { Text("Details") }, onClick = { showMoreSheet = false; showDetailsDialog = true })
-                            }
+                        } else {
+                            EditorTopActionBar(
+                                title = doc?.title ?: "Untitled document",
+                                subtitle = savedSubtitle,
+                                isEditMode = isEditMode,
+                                isMarkupMode = markupState.isDrawing,
+                                commentCount = comments.count { !it.isResolved },
+                                onBack = { viewModel.flushBeforeExit(); onBack() },
+                                onDoneEdit = {
+                                    viewModel.exitEditMode(autoSnapshotOnExit)
+                                    savedSubtitle = "All changes saved"
+                                },
+                                onExitMarkup = { viewModel.toggleMarkupsMode(false) },
+                                onRenameClick = {
+                                    renameDraft = doc?.title ?: ""
+                                    showRenameDialog = true
+                                },
+                                onUndo = {
+                                    if (markupState.isDrawing) viewModel.controller.markupUndo()
+                                    else viewModel.controller.exec("undo")
+                                },
+                                onRedo = {
+                                    if (markupState.isDrawing) viewModel.controller.markupRedo()
+                                    else viewModel.controller.exec("redo")
+                                },
+                                onOpenInsert = { showInsertSheet = true },
+                                onOpenComments = { showCommentsSheet = true },
+                                onShareExport = { showExportDialog = true },
+                                onOpenMore = { showMoreMenu = true }
+                            )
                         }
-                    )
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = isEditMode && isWebViewLoaded,
-                        enter = expandVertically(tween(240, easing = FastOutSlowInEasing)) + fadeIn(tween(200)),
-                        exit = shrinkVertically(tween(200, easing = FastOutSlowInEasing)) + fadeOut(tween(150))
-                    ) {
-                        TabletSegmentedFormattingBar(
-                            state = selectionState,
-                            fontSizePt = fontSizePt,
-                            isSuggesting = isSuggesting,
-                            controller = viewModel.controller,
-                            onChangeFontSize = viewModel::changeFontSize,
-                            onOpenFormatSheet = { showSmartSheet = false; showOutlineSheet = false; showCommentsSheet = false; showFormatSheet = !showFormatSheet },
-                            onOpenInsertLink = {
-                                linkTextDraft = selectionState.selectedText
-                                linkUrlDraft = ""
-                                showLinkDialog = true
-                            },
-                            onToggleMarkups = { viewModel.controller.toggleMarkupsMode() },
-                            isFormatPanelOpen = showFormatSheet,
-                            onSetEditingMode = setEditingMode,
-                            onSetViewingMode = setViewingMode,
-                            onSetSuggestingMode = setSuggestingMode
-                        )
-                    }
-                } else {
-                    EditorTopActionBar(
-                        title = doc?.title ?: "Loading...",
-                        isEditMode = isEditMode,
-                        commentCount = comments.count { !it.isResolved },
-                        onBack = onBack,
-                        onDoneEdit = { viewModel.exitEditMode(autoSnapshotOnExit) },
-                        onRenameClick = {
-                            renameDraft = doc?.title ?: ""
-                            showRenameDialog = true
-                        },
-                        onUndo = { viewModel.controller.exec("undo") },
-                        onRedo = { viewModel.controller.exec("redo") },
-                        onOpenFormat = { showFormatSheet = true },
-                        onOpenInsert = { showInsertSheet = true },
-                        onOpenComments = { showCommentsSheet = true },
-                        onOpenSmartTools = { showSmartSheet = true },
-                        onShareExport = { showExportDialog = true },
-                        onOpenMore = { showMoreSheet = true }
-                    )
-                }
 
-                if (showFindBar) {
-                    Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                OutlinedTextField(
-                                    value = findQuery,
-                                    onValueChange = {
-                                        findQuery = it
-                                        viewModel.controller.findText(it)
-                                    },
-                                    placeholder = { Text("Find") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                Text(
-                                    "${findState.current}/${findState.total}",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    modifier = Modifier.padding(horizontal = 6.dp)
-                                )
-                                IconButton(onClick = { viewModel.controller.findPrev() }) { Icon(Icons.Default.KeyboardArrowUp, "Prev") }
-                                IconButton(onClick = { viewModel.controller.findNext() }) { Icon(Icons.Default.KeyboardArrowDown, "Next") }
-                                IconButton(onClick = {
-                                    viewModel.controller.clearFind()
-                                    showFindBar = false
-                                }) { Icon(Icons.Default.Close, "Close find") }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                OutlinedTextField(
-                                    value = replaceQuery,
-                                    onValueChange = { replaceQuery = it },
-                                    placeholder = { Text("Replace with") },
-                                    singleLine = true,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(onClick = { viewModel.controller.replaceCurrent(replaceQuery) }) { Text("Replace") }
-                                TextButton(onClick = { viewModel.controller.replaceAll(findQuery, replaceQuery) }) { Text("All") }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        floatingActionButton = {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = !isEditMode && isWebViewLoaded,
-                enter = scaleIn(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
-                exit = scaleOut(tween(160)) + fadeOut(tween(140))
-            ) {
-                FloatingActionButton(
-                    onClick = { viewModel.enterEditMode() },
-                    shape = RoundedCornerShape(16.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                ) {
-                    Icon(Icons.Default.Edit, contentDescription = "Edit")
-                }
-            }
-        },
-        bottomBar = {
-            Column {
-                if (isEditMode && !isWideScreen) {
-                    BottomQuickFormattingBar(
-                        state = selectionState,
-                        controller = viewModel.controller,
-                        onOpenTextColor = { showFormatSheet = true }
-                    )
-                }
-                if (tabs.isNotEmpty() && !isWideScreen) {
-                    DocumentTabsBottomBar(
-                        tabs = tabs,
-                        activeTab = activeTab,
-                        onSelectTab = viewModel::selectTab,
-                        onAddTab = viewModel::addTab,
-                        onRenameTab = viewModel::renameTab,
-                        onDuplicateTab = viewModel::duplicateTab,
-                        onDeleteTab = viewModel::deleteTab,
-                        onMoveTab = viewModel::moveTab
-                    )
-                }
-            }
-        }
-    ) { innerPadding ->
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            if (isWideScreen && showLeftTabsPanel) {
-                LeftDockedDocumentTabsPanel(
-                    tabs = tabs,
-                    activeTab = activeTab,
-                    onSelectTab = viewModel::selectTab,
-                    onAddTab = viewModel::addTab,
-                    onRenameTab = viewModel::renameTab,
-                    onDuplicateTab = viewModel::duplicateTab,
-                    onDeleteTab = viewModel::deleteTab,
-                    onMoveTab = viewModel::moveTab,
-                    onDismiss = { showLeftTabsPanel = false }
-                )
-            }
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxSize()
-        ) {
-            AndroidView(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        alpha = pageAlpha
-                        scaleX = pageScale
-                        scaleY = pageScale
-                    },
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        setBackgroundColor(if (isDarkCanvas) 0xFF1E1F20.toInt() else 0xFFEEF1F5.toInt())
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.builtInZoomControls = true
-                        settings.displayZoomControls = false
-                        val bridge = EditorJsBridge(
-                            onContentChangedCallback = viewModel::onHtmlChangedFromJs,
-                            onSelectionChangedCallback = viewModel::updateSelectionState,
-                            onStatsChangedCallback = viewModel::updateStats,
-                            onOutlineReadyCallback = viewModel::updateOutline,
-                            onFindResultsCallback = viewModel::updateFindState,
-                            onAtTriggerCallback = viewModel::triggerAtMenu,
-                            onSmartToolResultCallback = { msg -> viewModel.postSmartMessage(msg) },
-                            onEditLatexRequestedCallback = { req -> latexEditDialogState = req },
-                            onSlashTriggerCallback = viewModel::triggerSlashMenu,
-                            onWikiTriggerCallback = viewModel::triggerWikiMenu,
-                            onOpenWikiLinkCallback = { targetId -> onOpenDocument(targetId) }
-                        )
-                        addJavascriptInterface(bridge, "GravityBridge")
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                viewModel.controller.webView = view
-                                viewModel.onWebViewReady()
-                                viewModel.controller.setDarkCanvas(isDarkCanvas, doc?.pageColorHex ?: "#FFFFFF")
-                                isWebViewLoaded = true
+                        if (showFindBar) {
+                            Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        OutlinedTextField(
+                                            value = findQuery,
+                                            onValueChange = {
+                                                findQuery = it
+                                                viewModel.controller.findText(it)
+                                            },
+                                            placeholder = { Text("Find") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        Text(
+                                            "${findState.current}/${findState.total}",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            modifier = Modifier.padding(horizontal = 6.dp)
+                                        )
+                                        IconButton(onClick = { viewModel.controller.findPrev() }) { Icon(Icons.Default.KeyboardArrowUp, "Prev") }
+                                        IconButton(onClick = { viewModel.controller.findNext() }) { Icon(Icons.Default.KeyboardArrowDown, "Next") }
+                                        IconButton(onClick = {
+                                            viewModel.controller.clearFind()
+                                            showFindBar = false
+                                        }) { Icon(Icons.Default.Close, "Close find") }
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        OutlinedTextField(
+                                            value = replaceQuery,
+                                            onValueChange = { replaceQuery = it },
+                                            placeholder = { Text("Replace with") },
+                                            singleLine = true,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        TextButton(onClick = { viewModel.controller.replaceCurrent(replaceQuery) }) { Text("Replace") }
+                                        TextButton(onClick = { viewModel.controller.replaceAll(findQuery, replaceQuery) }) { Text("All") }
+                                    }
+                                }
                             }
                         }
-                        loadUrl("file:///android_asset/editor/index.html")
                     }
                 },
-                update = { wv ->
-                    wv.setBackgroundColor(if (isDarkCanvas) 0xFF1E1F20.toInt() else 0xFFEEF1F5.toInt())
+                floatingActionButton = {
+                    AnimatedVisibility(
+                        visible = !isEditMode && isWebViewLoaded,
+                        enter = scaleIn(tween(220, easing = FastOutSlowInEasing)) + fadeIn(tween(180)),
+                        exit = scaleOut(tween(160)) + fadeOut(tween(140))
+                    ) {
+                        FloatingActionButton(
+                            onClick = { viewModel.enterEditMode() },
+                            shape = RoundedCornerShape(16.dp),
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = "Edit")
+                        }
+                    }
+                },
+                bottomBar = {
+                    if (!isWideScreen) {
+                        if (isEditMode && !markupState.isDrawing) {
+                            BottomQuickFormattingBar(
+                                state = selectionState,
+                                controller = viewModel.controller,
+                                onOpenTextColor = { showTextColorSheet = true },
+                                onOpenHighlightColor = { showHighlightColorSheet = true },
+                                onOpenFormat = { showFormatSheet = true }
+                            )
+                        } else if (!isEditMode && tabs.isNotEmpty()) {
+                            ViewingModeTabBar(
+                                activeTab = activeTab,
+                                onOpenTabs = { showTabsSheet = true }
+                            )
+                        }
+                    }
                 }
-            )
-            androidx.compose.animation.AnimatedVisibility(
-                visible = !isWebViewLoaded,
-                exit = fadeOut(tween(220))
-            ) {
-                Box(
+            ) { innerPadding ->
+                Row(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(if (isDarkCanvas) Color(0xFF1E1F20) else Color(0xFFEEF1F5)),
-                    contentAlignment = Alignment.Center
+                        .padding(innerPadding)
                 ) {
-                    CircularProgressIndicator(strokeWidth = 3.dp)
-                }
-            }
-            if (isWideScreen && !showLeftTabsPanel) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shadowElevation = 4.dp,
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .padding(16.dp)
-                        .clickable { showLeftTabsPanel = true }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    if (isWideScreen && showLeftTabsPanel) {
+                        LeftDockedDocumentTabsPanel(
+                            tabs = tabs,
+                            activeTab = activeTab,
+                            onSelectTab = viewModel::selectTab,
+                            onAddTab = viewModel::addTab,
+                            onRenameTab = viewModel::renameTab,
+                            onDuplicateTab = viewModel::duplicateTab,
+                            onDeleteTab = viewModel::deleteTab,
+                            onMoveTab = viewModel::moveTab,
+                            onDismiss = { showLeftTabsPanel = false }
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
                     ) {
-                        Icon(Icons.Default.Menu, contentDescription = "Document tabs")
-                        if (tabs.size > 1) {
-                            Text("${tabs.size}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-            if (isWideScreen && showFormatSheet) {
-                DockedRightFormatPanel(
-                    selectionState = selectionState,
-                    fontSizePt = fontSizePt,
-                    lineSpacing = lineSpacing,
-                    controller = viewModel.controller,
-                    onChangeFontSize = viewModel::changeFontSize,
-                    onChangeLineSpacing = viewModel::changeLineSpacing,
-                    onDismiss = { showFormatSheet = false }
-                )
-            }
-            if (isWideScreen && showSmartSheet) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    tonalElevation = 4.dp,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.width(320.dp).fillMaxHeight().padding(top = 6.dp, bottom = 12.dp, end = 12.dp)
-                ) {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Gravity Smart Tools", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { showSmartSheet = false }) { Icon(Icons.Default.Close, "Close") }
-                        }
-                        HorizontalDivider()
-                        ListItem(
-                            headlineContent = { Text("Convert All LaTeX", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Maths, Physics, Chem (\\ce{}), Bio -> Textbook") },
-                            leadingContent = { Icon(Icons.Default.Functions, null, tint = MaterialTheme.colorScheme.primary) },
-                            modifier = Modifier.clickable {
-                                viewModel.createManualSnapshot("Before LaTeX Convert")
-                                viewModel.controller.convertAllLatex()
-                            }
-                        )
-                        ListItem(
-                            headlineContent = { Text("Smart Auto-Format", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Headings, Tables, Code, Lists & Callouts") },
-                            leadingContent = { Icon(Icons.Default.AutoFixHigh, null, tint = MaterialTheme.colorScheme.primary) },
-                            modifier = Modifier.clickable {
-                                viewModel.createManualSnapshot("Before Auto-Format")
-                                viewModel.controller.autoFormatDocument()
-                            }
-                        )
-                        ListItem(
-                            headlineContent = { Text("Magic Clean (Both)", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Auto-Format + LaTeX in 1 tap") },
-                            leadingContent = { Icon(Icons.Default.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) },
-                            modifier = Modifier.clickable {
-                                viewModel.createManualSnapshot("Before Magic Clean")
-                                viewModel.controller.magicCleanAndLatex()
-                            }
-                        )
-                        ListItem(
-                            headlineContent = { Text("Code → Diagram (Offline)", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Python, Java, Kotlin, JS, CSS -> SVG Flowchart") },
-                            leadingContent = { Icon(Icons.Default.AccountTree, null, tint = MaterialTheme.colorScheme.primary) },
-                            modifier = Modifier.clickable { showCodeDiagramDialog = true }
-                        )
-                        ListItem(
-                            headlineContent = { Text("Render LLM Design", fontWeight = FontWeight.SemiBold) },
-                            supportingContent = { Text("Scoped HTML+CSS, SVG, Mermaid") },
-                            leadingContent = { Icon(Icons.Default.Palette, null, tint = MaterialTheme.colorScheme.primary) },
-                            modifier = Modifier.clickable { showRenderDesignDialog = true }
-                        )
-                        HorizontalDivider()
-                        ListItem(
-                            headlineContent = { Text("Insert LaTeX Formula") },
-                            leadingContent = { Icon(Icons.Default.Science, null) },
-                            modifier = Modifier.clickable { latexEditDialogState = LatexEditRequest() }
-                        )
-                        ListItem(
-                            headlineContent = { Text("Revert LaTeX to Code") },
-                            leadingContent = { Icon(Icons.Default.Restore, null) },
-                            modifier = Modifier.clickable { viewModel.controller.revertAllLatex() }
-                        )
-                    }
-                }
-            }
-            if (isWideScreen && showOutlineSheet) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    tonalElevation = 4.dp,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.width(290.dp).fillMaxHeight().padding(top = 6.dp, bottom = 12.dp, end = 12.dp)
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Document outline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { showOutlineSheet = false }) { Icon(Icons.Default.Close, "Close") }
-                        }
-                        HorizontalDivider()
-                        if (outline.isEmpty()) {
-                            Text("No headings found. Apply Title or Heading 1–6.", modifier = Modifier.padding(16.dp))
-                        } else {
-                            LazyColumn {
-                                items(outline, key = { it.id }) { item ->
-                                    ListItem(
-                                        headlineContent = { Text(item.text) },
-                                        modifier = Modifier.padding(start = ((item.level - 1) * 12).dp).clickable {
-                                            viewModel.controller.scrollToHeading(item.id)
-                                        }
+                        AndroidView(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    alpha = pageAlpha
+                                    scaleX = pageScale
+                                    scaleY = pageScale
+                                },
+                            factory = { ctx ->
+                                WebView(ctx).apply {
+                                    setBackgroundColor(if (isDarkCanvas) 0xFF131314.toInt() else 0xFFEEF1F5.toInt())
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.builtInZoomControls = true
+                                    settings.displayZoomControls = false
+                                    val bridge = EditorJsBridge(
+                                        onContentChangedCallback = viewModel::onHtmlChangedFromJs,
+                                        onSelectionChangedCallback = viewModel::updateSelectionState,
+                                        onStatsChangedCallback = viewModel::updateStats,
+                                        onOutlineReadyCallback = viewModel::updateOutline,
+                                        onFindResultsCallback = viewModel::updateFindState,
+                                        onAtTriggerCallback = viewModel::triggerAtMenu,
+                                        onMarkupsStateChangedCallback = viewModel::updateMarkupState,
+                                        onEditorMessageCallback = viewModel::postMessage
                                     )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            if (isWideScreen && showCommentsSheet) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    tonalElevation = 4.dp,
-                    shadowElevation = 6.dp,
-                    modifier = Modifier.width(320.dp).fillMaxHeight().padding(top = 6.dp, bottom = 12.dp, end = 12.dp)
-                ) {
-                    var sideDraft by remember { mutableStateOf("") }
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("Comments (${comments.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            IconButton(onClick = { showCommentsSheet = false }) { Icon(Icons.Default.Close, "Close") }
-                        }
-                        OutlinedTextField(
-                            value = sideDraft,
-                            onValueChange = { sideDraft = it },
-                            placeholder = { Text("Add a comment...") },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        TextButton(
-                            enabled = sideDraft.isNotBlank(),
-                            onClick = { viewModel.addComment(sideDraft.trim(), false); sideDraft = "" },
-                            modifier = Modifier.align(Alignment.End)
-                        ) { Text("Post") }
-                        HorizontalDivider()
-                        LazyColumn(modifier = Modifier.weight(1f)) {
-                            items(comments, key = { it.id }) { c ->
-                                ListItem(
-                                    headlineContent = { Text(c.content) },
-                                    supportingContent = { Text(if (c.isResolved) "Resolved" else "Open") },
-                                    trailingContent = {
-                                        Row {
-                                            IconButton(onClick = { viewModel.toggleResolveComment(c) }) { Icon(Icons.Default.Check, "Resolve") }
-                                            IconButton(onClick = { viewModel.deleteComment(c) }) { Icon(Icons.Default.Delete, "Delete") }
+                                    addJavascriptInterface(bridge, "GravityBridge")
+                                    webViewClient = object : WebViewClient() {
+                                        override fun onPageFinished(view: WebView?, url: String?) {
+                                            viewModel.controller.webView = view
+                                            viewModel.onWebViewReady()
+                                            viewModel.controller.setDarkCanvas(isDarkCanvas, doc?.pageColorHex ?: "#FFFFFF")
+                                            isWebViewLoaded = true
                                         }
                                     }
-                                )
+                                    loadUrl("file:///android_asset/editor/index.html")
+                                }
+                            },
+                            update = { wv ->
+                                wv.setBackgroundColor(if (isDarkCanvas) 0xFF131314.toInt() else 0xFFEEF1F5.toInt())
+                            }
+                        )
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !isWebViewLoaded,
+                            exit = fadeOut(tween(220))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(if (isDarkCanvas) Color(0xFF131314) else Color(0xFFEEF1F5)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(strokeWidth = 3.dp)
+                            }
+                        }
+                        if (isWideScreen && !showLeftTabsPanel) {
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
+                                shadowElevation = 4.dp,
+                                modifier = Modifier
+                                    .align(Alignment.BottomStart)
+                                    .padding(16.dp)
+                                    .clickable { showLeftTabsPanel = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(Icons.Default.Menu, contentDescription = "Document tabs")
+                                    if (tabs.size > 1) {
+                                        Text("${tabs.size}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                    }
+                                }
                             }
                         }
                     }
-                }
-            }
-        }
-    }
-    }
 
-    // --- SHEETS & DIALOGS ---
-
-    if (showSmartSheet && !isWideLayout) {
-        GravitySmartSheet(
-            onConvertAllLatex = {
-                viewModel.createManualSnapshot("Before LaTeX Convert")
-                viewModel.controller.convertAllLatex()
-            },
-            onAutoFormat = {
-                viewModel.createManualSnapshot("Before Auto-Format")
-                viewModel.controller.autoFormatDocument()
-            },
-            onMagicBoth = {
-                viewModel.createManualSnapshot("Before Magic Clean")
-                viewModel.controller.magicCleanAndLatex()
-            },
-            onOpenCodeDiagram = { showCodeDiagramDialog = true },
-            onOpenRenderDesign = { showRenderDesignDialog = true },
-            onOpenInsertLatex = {
-                latexEditDialogState = LatexEditRequest()
-            },
-            onRevertLatex = {
-                viewModel.controller.revertAllLatex()
-            },
-            onDismiss = { showSmartSheet = false }
-        )
-    }
-
-    latexEditDialogState?.let { req ->
-        LatexEquationDialog(
-            initial = req,
-            onSave = { id, latex, display ->
-                viewModel.controller.insertOrUpdateLatex(id, latex, display)
-            },
-            onDismiss = { latexEditDialogState = null }
-        )
-    }
-
-
-
-    if (showRenderDesignDialog) {
-        RenderDesignDialog(
-            onRender = { rawCode, replaceDoc ->
-                viewModel.createManualSnapshot("Before LLM Design Render")
-                viewModel.controller.renderDesignCode(rawCode, replaceDoc)
-            },
-            onDismiss = { showRenderDesignDialog = false }
-        )
-    }
-
-    if (showCodeDiagramDialog) {
-        CodeToDiagramDialog(
-            onGenerate = { code, lang, includeMermaid ->
-                viewModel.controller.insertCodeDiagram(code, lang, includeMermaid)
-            },
-            onDismiss = { showCodeDiagramDialog = false }
-        )
-    }
-
-
-    if (slashTrigger) {
-        SlashCommandsSheet(
-            isPageless = doc?.isPageless == true,
-            onCommand = { cmd ->
-                viewModel.controller.consumeSlashChar()
-                when (cmd) {
-                    "/table" -> showTableDialog = true
-                    "/latex" -> latexEditDialogState = LatexEditRequest()
-                    "/diagram" -> showCodeDiagramDialog = true
-                    "/design" -> showRenderDesignDialog = true
-                    "/wikilink" -> viewModel.triggerWikiMenu()
-                    "/checklist" -> viewModel.controller.insertChecklist()
-                    "/line" -> viewModel.controller.insertHorizontalLine()
-                    "/pagebreak" -> viewModel.controller.insertPageBreak()
-                }
-            },
-            onDismiss = { viewModel.consumeSlashTrigger() }
-        )
-    }
-
-    if (wikiTrigger) {
-        WikiLinkPickerSheet(
-            documents = allDocs.filter { it.id != viewModel.documentId },
-            onPick = { target -> viewModel.controller.insertWikiLink(target.id, target.title) },
-            onDismiss = { viewModel.consumeWikiTrigger() }
-        )
-    }
-
-    if (showBacklinksSheet) {
-        ModalBottomSheet(onDismissRequest = { showBacklinksSheet = false }) {
-            Column(modifier = Modifier.padding(bottom = 24.dp)) {
-                Text("Backlinks (Documents linking here)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-                HorizontalDivider()
-                if (backlinks.isEmpty()) {
-                    Text("No other documents link here yet. Type [[ in any document to link!", modifier = Modifier.padding(20.dp))
-                } else {
-                    LazyColumn {
-                        items(backlinks, key = { it.id }) { bDoc ->
-                            ListItem(
-                                headlineContent = { Text(bDoc.title, fontWeight = FontWeight.Medium) },
-                                supportingContent = { Text(bDoc.folderName) },
-                                modifier = Modifier.clickable {
-                                    showBacklinksSheet = false
-                                    onOpenDocument(bDoc.id)
+                    if (isWideScreen && showFormatSheet) {
+                        DockedRightFormatPanel(
+                            selectionState = selectionState,
+                            fontSizePt = fontSizePt,
+                            lineSpacing = lineSpacing,
+                            controller = viewModel.controller,
+                            onChangeFontSize = viewModel::changeFontSize,
+                            onChangeLineSpacing = viewModel::changeLineSpacing,
+                            onDismiss = { showFormatSheet = false }
+                        )
+                    }
+                    if (isWideScreen && showOutlineSheet) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            tonalElevation = 4.dp,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.width(290.dp).fillMaxHeight().padding(top = 6.dp, bottom = 12.dp, end = 12.dp)
+                        ) {
+                            Column {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Document outline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    IconButton(onClick = { showOutlineSheet = false }) { Icon(Icons.Default.Close, "Close") }
                                 }
+                                HorizontalDivider()
+                                if (outline.isEmpty()) {
+                                    Text("No headings found. Apply Title or Heading 1–6.", modifier = Modifier.padding(16.dp))
+                                } else {
+                                    LazyColumn {
+                                        items(outline, key = { it.id }) { item ->
+                                            ListItem(
+                                                headlineContent = { Text(item.text) },
+                                                modifier = Modifier.padding(start = ((item.level - 1) * 12).dp).clickable {
+                                                    viewModel.controller.scrollToHeading(item.id)
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (isWideScreen && showCommentsSheet) {
+                        Surface(
+                            shape = RoundedCornerShape(20.dp),
+                            tonalElevation = 4.dp,
+                            shadowElevation = 6.dp,
+                            modifier = Modifier.width(340.dp).fillMaxHeight().padding(top = 6.dp, bottom = 12.dp, end = 12.dp)
+                        ) {
+                            CommentsPanelBody(
+                                comments = comments,
+                                onAddComment = viewModel::addComment,
+                                onReplyComment = viewModel::replyToComment,
+                                onEditComment = viewModel::editComment,
+                                onToggleResolve = viewModel::toggleResolveComment,
+                                onDeleteComment = viewModel::deleteComment,
+                                onDismiss = { showCommentsSheet = false },
+                                modifier = Modifier.padding(14.dp)
                             )
                         }
                     }
                 }
             }
+
+            // Phone Right-Side Overflow Menu Overlay (exact Google Docs Android)
+            AnimatedVisibility(
+                visible = showMoreMenu && doc != null && !isWideScreen,
+                enter = fadeIn(tween(150)) + slideInHorizontally(tween(200)) { it / 2 },
+                exit = fadeOut(tween(140)) + slideOutHorizontally(tween(160)) { it / 2 }
+            ) {
+                doc?.let { currentDoc ->
+                    GoogleDocsRightOverflowMenu(
+                        doc = currentDoc,
+                        isEditMode = isEditMode,
+                        isSuggesting = isSuggesting,
+                        isDarkCanvas = isDarkCanvas,
+                        markupState = markupState,
+                        stats = stats,
+                        onRenameClick = {
+                            renameDraft = currentDoc.title
+                            showRenameDialog = true
+                        },
+                        onToggleDarkCanvas = { viewModel.toggleDarkCanvasPreview(isDarkCanvas) },
+                        onTogglePrintLayout = viewModel::togglePrintLayout,
+                        onToggleViewingMode = {
+                            if (isEditMode) {
+                                viewModel.exitEditMode(autoSnapshotOnExit)
+                                savedSubtitle = "All changes saved"
+                            } else {
+                                viewModel.enterEditMode()
+                            }
+                        },
+                        onToggleSuggesting = viewModel::toggleSuggestingMode,
+                        onToggleShowMarkups = viewModel::setMarkupsVisible,
+                        onOpenTabs = { showTabsSheet = true },
+                        onOpenOutline = {
+                            viewModel.controller.requestOutline()
+                            showOutlineSheet = true
+                        },
+                        onOpenFindReplace = { showFindBar = true },
+                        onSpellCheck = viewModel::runSpellCheck,
+                        onOpenPageSetup = { showPageSetupDialog = true },
+                        onMakeCopy = viewModel::makeCopy,
+                        onPrintPdf = { viewModel.printDocument(context) },
+                        onExportFormat = { fmt -> viewModel.exportAndShare(context, fmt) },
+                        onToggleStar = viewModel::toggleStar,
+                        onOpenDetails = { showDetailsDialog = true },
+                        onDismiss = { showMoreMenu = false }
+                    )
+                }
+            }
         }
+    }
+
+    // --- SHEETS & DIALOGS ---
+
+    if (showTabsSheet && !isWideLayout) {
+        DocumentTabsBottomSheet(
+            tabs = tabs,
+            activeTab = activeTab,
+            onSelectTab = viewModel::selectTab,
+            onAddTab = viewModel::addTab,
+            onRenameTab = viewModel::renameTab,
+            onDuplicateTab = viewModel::duplicateTab,
+            onDeleteTab = viewModel::deleteTab,
+            onMoveTab = viewModel::moveTab,
+            onDismiss = { showTabsSheet = false }
+        )
+    }
+
+    if (showTextColorSheet && !isWideLayout) {
+        TextColorBottomSheet(
+            selectedHex = selectionState.textColor,
+            onSelect = { hex -> viewModel.controller.exec("foreColor", hex) },
+            onDismiss = { showTextColorSheet = false }
+        )
+    }
+
+    if (showHighlightColorSheet && !isWideLayout) {
+        HighlightColorBottomSheet(
+            selectedHex = selectionState.highlightColor,
+            onSelect = { hex -> viewModel.controller.exec("hiliteColor", hex) },
+            onDismiss = { showHighlightColorSheet = false }
+        )
     }
 
     if (showFormatSheet && !isWideLayout) {
@@ -913,12 +791,11 @@ fun EditorScreen(
             },
             onInsertImageFromCamera = { cameraLauncher.launch(null) },
             onInsertTable = { showTableDialog = true },
-                onToggleMarkups = { viewModel.controller.toggleMarkupsMode() },
+            onToggleMarkups = { viewModel.toggleMarkupsMode(true) },
             onInsertHorizontalLine = { viewModel.controller.insertHorizontalLine() },
             onInsertPageBreak = { viewModel.controller.insertPageBreak() },
             onInsertPageNumber = { showPageNumDialog = true },
             onInsertFootnote = { footnoteDraft = ""; showFootnoteDialog = true },
-            onInsertDropdown = { viewModel.triggerAtMenu() },
             onDismiss = { showInsertSheet = false }
         )
     }
@@ -931,39 +808,13 @@ fun EditorScreen(
         )
     }
 
-    if (showMoreSheet && doc != null && !isWideLayout) {
-        DocumentMoreBottomSheet(
-            doc = doc!!,
-            isSuggesting = isSuggesting,
-            isDarkCanvas = isDarkCanvas,
-            onTogglePrintLayout = viewModel::togglePrintLayout,
-            onToggleSuggesting = viewModel::toggleSuggestingMode,
-            onOpenOutline = {
-                viewModel.controller.requestOutline()
-                showOutlineSheet = true
-            },
-            onOpenFindReplace = { showFindBar = true },
-            onToggleDarkCanvas = { viewModel.toggleDarkCanvasPreview(isDarkCanvas) },
-            onOpenPageSetup = { showPageSetupDialog = true },
-            onOpenWordCount = { showWordCountDialog = true },
-            onOpenExport = { showExportDialog = true },
-            onPrintPdf = { viewModel.printDocument(context) },
-            onMakeCopy = viewModel::makeCopy,
-            onOpenHistory = { showHistorySheet = true },
-            onOpenBacklinks = { showBacklinksSheet = true },
-            onToggleStar = viewModel::toggleStar,
-            onOpenDetails = { showDetailsDialog = true },
-            onDismiss = { showMoreSheet = false }
-        )
-    }
-
     if (showOutlineSheet && !isWideLayout) {
         ModalBottomSheet(onDismissRequest = { showOutlineSheet = false }) {
             Column(modifier = Modifier.padding(bottom = 24.dp)) {
                 Text("Document outline", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
                 HorizontalDivider()
                 if (outline.isEmpty()) {
-                    Text("No headings found. Apply Title or Heading 1–6 in Format (A).", modifier = Modifier.padding(20.dp))
+                    Text("No headings found. Apply Title or Heading 1–6 in Format.", modifier = Modifier.padding(20.dp))
                 } else {
                     LazyColumn {
                         items(outline, key = { it.id }) { item ->
@@ -992,15 +843,6 @@ fun EditorScreen(
             onToggleResolve = viewModel::toggleResolveComment,
             onDeleteComment = viewModel::deleteComment,
             onDismiss = { showCommentsSheet = false }
-        )
-    }
-
-    if (showHistorySheet) {
-        VersionHistoryBottomSheet(
-            snapshots = snapshots,
-            onCreateSnapshot = viewModel::createManualSnapshot,
-            onRestoreSnapshot = viewModel::restoreSnapshot,
-            onDismiss = { showHistorySheet = false }
         )
     }
 
@@ -1036,11 +878,10 @@ fun EditorScreen(
         val fmt = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
         AlertDialog(
             onDismissRequest = { showDetailsDialog = false },
-            title = { Text("Document details") },
+            title = { Text("Details") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Title: ${doc!!.title}", fontWeight = FontWeight.SemiBold)
-                    Text("Storage: 100% On-Device ROM (Room DB)")
                     Text("Format: ${doc!!.fileType} • Tabs: ${tabs.size}")
                     Text("Created: ${fmt.format(Date(doc!!.createdAt))}")
                     Text("Modified: ${fmt.format(Date(doc!!.updatedAt))}")
@@ -1053,7 +894,7 @@ fun EditorScreen(
     if (showExportDialog) {
         AlertDialog(
             onDismissRequest = { showExportDialog = false },
-            title = { Text("Share & export") },
+            title = { Text("Share and export") },
             text = {
                 Column {
                     ListItem(
@@ -1065,7 +906,7 @@ fun EditorScreen(
                     )
                     ExportFormat.entries.forEach { format ->
                         ListItem(
-                            headlineContent = { Text("Send as ${format.label}") },
+                            headlineContent = { Text("Save as ${format.label}") },
                             modifier = Modifier.clickable {
                                 showExportDialog = false
                                 viewModel.exportAndShare(context, format)
