@@ -521,13 +521,21 @@ fun EditorScreen(
                 bottomBar = {
                     if (!isWideScreen) {
                         if (isEditMode && !markupState.isDrawing) {
-                            BottomQuickFormattingBar(
-                                state = selectionState,
-                                controller = viewModel.controller,
-                                onOpenTextColor = { showTextColorSheet = true },
-                                onOpenHighlightColor = { showHighlightColorSheet = true },
-                                onOpenFormat = { showFormatSheet = true }
-                            )
+                            Column {
+                                if (selectionState.inTable) {
+                                    TableContextualBar(
+                                        controller = viewModel.controller,
+                                        onOpenFormatTable = { showFormatSheet = true }
+                                    )
+                                }
+                                BottomQuickFormattingBar(
+                                    state = selectionState,
+                                    controller = viewModel.controller,
+                                    onOpenTextColor = { showTextColorSheet = true },
+                                    onOpenHighlightColor = { showHighlightColorSheet = true },
+                                    onOpenFormat = { showFormatSheet = true }
+                                )
+                            }
                         } else if (!isEditMode && tabs.isNotEmpty()) {
                             ViewingModeTabBar(
                                 activeTab = activeTab,
@@ -1016,22 +1024,9 @@ fun EditorScreen(
     }
 
     if (showPageNumDialog) {
-        AlertDialog(
-            onDismissRequest = { showPageNumDialog = false },
-            title = { Text("Page number position") },
-            text = {
-                Column {
-                    ListItem(headlineContent = { Text("Top of page (Header)") }, modifier = Modifier.clickable {
-                        viewModel.controller.insertPageNumber("top")
-                        showPageNumDialog = false
-                    })
-                    ListItem(headlineContent = { Text("Bottom of page (Footer)") }, modifier = Modifier.clickable {
-                        viewModel.controller.insertPageNumber("bottom")
-                        showPageNumDialog = false
-                    })
-                }
-            },
-            confirmButton = { TextButton(onClick = { showPageNumDialog = false }) { Text("Cancel") } }
+        PageNumberCardsBottomSheet(
+            onSelect = { mode -> viewModel.controller.insertPageNumber(mode) },
+            onDismiss = { showPageNumDialog = false }
         )
     }
 }
