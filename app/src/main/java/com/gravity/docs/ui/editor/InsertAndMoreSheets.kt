@@ -43,6 +43,8 @@ import androidx.compose.material.icons.filled.Numbers
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.TableChart
 import androidx.compose.material.icons.filled.Title
+import androidx.compose.material.icons.filled.VerticalAlignBottom
+import androidx.compose.material.icons.filled.VerticalAlignTop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -88,10 +90,12 @@ fun InsertBottomSheet(
     onInsertHorizontalLine: () -> Unit,
     onInsertPageBreak: () -> Unit,
     onInsertPageNumber: () -> Unit,
+    onInsertHeaderFooter: (String) -> Unit = {},
     onInsertFootnote: () -> Unit,
     onDismiss: () -> Unit
 ) {
     var showImageSource by remember { mutableStateOf(false) }
+    var showHeaderFooterSource by remember { mutableStateOf(false) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
@@ -122,6 +126,30 @@ fun InsertBottomSheet(
                     headlineContent = { Text("From camera") },
                     leadingContent = { Icon(Icons.Default.CameraAlt, null) },
                     modifier = Modifier.clickable { onDismiss(); onInsertImageFromCamera() }
+                )
+            } else if (showHeaderFooterSource) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showHeaderFooterSource = false }
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                ) {
+                    IconButton(onClick = { showHeaderFooterSource = false }) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                    Text("Header & footer", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
+                }
+                HorizontalDivider()
+                ListItem(
+                    headlineContent = { Text("Header") },
+                    leadingContent = { Icon(Icons.Default.VerticalAlignTop, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertHeaderFooter("header") }
+                )
+                ListItem(
+                    headlineContent = { Text("Footer") },
+                    leadingContent = { Icon(Icons.Default.VerticalAlignBottom, null) },
+                    modifier = Modifier.clickable { onDismiss(); onInsertHeaderFooter("footer") }
                 )
             } else {
                 Text(
@@ -172,6 +200,12 @@ fun InsertBottomSheet(
                         headlineContent = { Text("Page number") },
                         leadingContent = { Icon(Icons.Default.Numbers, null) },
                         modifier = Modifier.clickable { onDismiss(); onInsertPageNumber() }
+                    )
+                    ListItem(
+                        headlineContent = { Text("Header & footer") },
+                        leadingContent = { Icon(Icons.Default.VerticalAlignTop, null) },
+                        trailingContent = { Icon(Icons.Default.ChevronRight, null) },
+                        modifier = Modifier.clickable { showHeaderFooterSource = true }
                     )
                 }
                 ListItem(
