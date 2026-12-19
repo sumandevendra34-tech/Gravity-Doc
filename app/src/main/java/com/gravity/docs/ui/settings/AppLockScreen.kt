@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -26,25 +28,34 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.gravity.docs.data.local.SettingsDataStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun AppLockScreen(
     expectedPin: String,
-    onUnlocked: () -> Unit
+    onUnlocked: () -> Unit,
+    onLegacyPinMigrate: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var pinEntry by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isVerifying by remember { mutableStateOf(false) }
 
     val canUseBiometric = remember(context) {
         BiometricManager.from(context).canAuthenticate(
@@ -70,6 +81,31 @@ fun AppLockScreen(
             .setNegativeButtonText("Use PIN")
             .build()
         prompt.authenticate(info)
+    }
+
+    fun submitPin() {
+        if (isVerifying) return
+        val candidate = pinEntry
+        if (candidate.isEmpty()) {
+            errorMsg = "Enter your PIN"
+            return
+        }
+        isVerifying = true
+        errorMsg = null
+        scope.launch {
+            val matched = withContext(Dispatchers.Default) {
+                SettingsDataStore.verifyPin(candidate, expectedPin)
+            }
+            isVerifying = false
+            if (matched) {
+                if (!SettingsDataStore.isHashedPin(expectedPin)) {
+                    onLegacyPinMigrate(candidate)
+                }
+                onUnlocked()
+            } else {
+                errorMsg = "Incorrect PIN"
+            }
+        }
     }
 
     LaunchedEffect(canUseBiometric) {
@@ -102,34 +138,45 @@ fun AppLockScreen(
             OutlinedTextField(
                 value = pinEntry,
                 onValueChange = {
-                    pinEntry = it
-                    errorMsg = null
-                    if (it == expectedPin && expectedPin.isNotEmpty()) {
-                        onUnlocked()
+                    if (it.length <= 6 && it.all { ch -> ch.isDigit() }) {
+                        pinEntry = it
+                        errorMsg = null
                     }
                 },
                 label = { Text("Enter PIN") },
                 singleLine = true,
+                enabled = !isVerifying,
                 visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.NumberPassword,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { submitPin() }),
                 isError = errorMsg != null,
                 supportingText = errorMsg?.let { { Text(it) } },
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(14.dp))
             Button(
-                onClick = {
-                    if (pinEntry == expectedPin) onUnlocked()
-                    else errorMsg = "Incorrect PIN"
-                },
+                onClick = { submitPin() },
+                enabled = !isVerifying && pinEntry.length >= 4,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Unlock")
+                if (isVerifying) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(18.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary
+                    )
+                } else {
+                    Text("Unlock")
+                }
             }
             if (canUseBiometric) {
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = { launchBiometric() },
+                    enabled = !isVerifying,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.Fingerprint, null, modifier = Modifier.size(20.dp))
