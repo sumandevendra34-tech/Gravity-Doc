@@ -18,7 +18,6 @@ class DocumentRepository(
     fun observeStarred(): Flow<List<DocumentEntity>> = dao.observeStarredDocuments()
     fun observeTrash(): Flow<List<DocumentEntity>> = dao.observeTrashedDocuments()
     fun search(query: String): Flow<List<DocumentEntity>> = dao.searchDocuments(query)
-    fun observeBacklinks(docId: String): Flow<List<DocumentEntity>> = dao.observeBacklinks(docId)
     fun observeDocument(id: String): Flow<DocumentEntity?> = dao.observeDocumentById(id)
     fun observeTabs(documentId: String): Flow<List<DocumentTabEntity>> = dao.observeTabsForDocument(documentId)
     fun observeComments(documentId: String): Flow<List<CommentEntity>> = dao.observeComments(documentId)
@@ -38,6 +37,8 @@ class DocumentRepository(
                 title = title,
                 previewSnippet = snippet,
                 fileType = fileType,
+                isPageless = false,
+                printLayoutEnabled = false,
                 createdAt = now,
                 updatedAt = now,
                 lastOpenedAt = now
@@ -68,7 +69,7 @@ class DocumentRepository(
 
     suspend fun moveDocumentToFolder(docId: String, folderName: String) {
         val doc = dao.getDocumentById(docId) ?: return
-        val clean = folderName.trim().ifEmpty { "My Gravity" }
+        val clean = folderName.trim().ifEmpty { "My Docs" }
         dao.updateDocument(doc.copy(folderName = clean, updatedAt = System.currentTimeMillis()))
     }
 
@@ -115,11 +116,13 @@ class DocumentRepository(
                 lastOpenedAt = now
             )
         )
+        val idMap = tabs.associate { it.id to UUID.randomUUID().toString() }
         tabs.forEach { tab ->
             dao.insertTab(
                 tab.copy(
-                    id = UUID.randomUUID().toString(),
+                    id = idMap[tab.id] ?: UUID.randomUUID().toString(),
                     documentId = copyId,
+                    parentTabId = tab.parentTabId?.let { idMap[it] },
                     updatedAt = now
                 )
             )
@@ -158,7 +161,6 @@ class DocumentRepository(
 
     suspend fun addTab(docId: String, title: String = "", parentTabId: String? = null): DocumentTabEntity {
         val existing = dao.getTabsForDocumentOnce(docId)
-        // Exact Google Docs sequential naming: find smallest unused Tab N (Tab 1, Tab 2, Tab 3...)
         val usedNumbers = existing.mapNotNull { tab ->
             Regex("^Tab (\\d+)$").matchEntire(tab.title.trim())?.groupValues?.get(1)?.toIntOrNull()
         }.toSet()
@@ -166,7 +168,6 @@ class DocumentRepository(
         while (nextNum in usedNumbers) nextNum++
         val cleanTitle = title.trim().ifBlank { "Tab $nextNum" }
 
-        // Insert subtab immediately after its parent & siblings; main tabs go at the end
         val insertIndex = if (parentTabId != null) {
             val lastSiblingIdx = existing.indexOfLast { it.id == parentTabId || it.parentTabId == parentTabId }
             if (lastSiblingIdx >= 0) lastSiblingIdx + 1 else existing.size
@@ -208,8 +209,13 @@ class DocumentRepository(
 
     suspend fun deleteTab(tab: DocumentTabEntity): Boolean {
         val existing = dao.getTabsForDocumentOnce(tab.documentId)
-        if (existing.size <= 1) return false // Tab 1 cannot be deleted if it is the only tab
-        dao.deleteTab(tab)
+        val toDelete = existing.filter { it.id == tab.id || it.parentTabId == tab.id }
+        val remaining = existing.filter { it.id != tab.id && it.parentTabId != tab.id }
+        if (remaining.isEmpty()) return false
+        toDelete.forEach { dao.deleteTab(it) }
+        remaining.forEachIndexed { idx, t ->
+            if (t.sortOrder != idx) dao.updateTab(t.copy(sortOrder = idx))
+        }
         return true
     }
 
@@ -275,6 +281,7 @@ class DocumentRepository(
 
     private fun stripHtml(html: String): String {
         return html
+            .replace(Regex("<div class=\"gravity-markups-data\"[\\s\\S]*?</div>", RegexOption.IGNORE_CASE), "")
             .replace(Regex("<[^>]*>"), " ")
             .replace("&nbsp;", " ")
             .replace("&amp;", "&")
