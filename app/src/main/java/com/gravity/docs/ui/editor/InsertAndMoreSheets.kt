@@ -522,6 +522,7 @@ fun CommentsBottomSheet(
     onEditComment: (CommentEntity, String) -> Unit,
     onToggleResolve: (CommentEntity) -> Unit,
     onDeleteComment: (CommentEntity) -> Unit,
+    onFocusComment: (String) -> Unit = {},
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -532,6 +533,7 @@ fun CommentsBottomSheet(
             onEditComment = onEditComment,
             onToggleResolve = onToggleResolve,
             onDeleteComment = onDeleteComment,
+            onFocusComment = onFocusComment,
             onDismiss = onDismiss,
             modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 24.dp)
         )
@@ -546,6 +548,7 @@ fun CommentsPanelBody(
     onEditComment: (CommentEntity, String) -> Unit,
     onToggleResolve: (CommentEntity) -> Unit,
     onDeleteComment: (CommentEntity) -> Unit,
+    onFocusComment: (String) -> Unit = {},
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -610,7 +613,12 @@ fun CommentsPanelBody(
                             List(arr.length()) { i -> arr.getString(i) }
                         }.getOrDefault(emptyList())
                     }
-                    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onFocusComment(c.id); onDismiss() }
+                            .padding(vertical = 4.dp)
+                    ) {
                         ListItem(
                             headlineContent = {
                                 Text(
@@ -721,4 +729,97 @@ fun InsertTableDialog(
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
+}
+
+
+@Composable
+fun FocusedCommentCard(
+    comment: CommentEntity,
+    onReply: (String) -> Unit,
+    onResolve: () -> Unit,
+    onDelete: () -> Unit,
+    onOpenAllComments: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var replyText by remember(comment.id) { mutableStateOf("") }
+    val replies = remember(comment.repliesJson) {
+        runCatching {
+            val arr = JSONArray(comment.repliesJson)
+            List(arr.length()) { i -> arr.getString(i) }
+        }.getOrDefault(emptyList())
+    }
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        tonalElevation = 8.dp,
+        shadowElevation = 10.dp,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = comment.authorName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onResolve) {
+                        Icon(Icons.Default.Check, contentDescription = "Resolve")
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete")
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close")
+                    }
+                }
+            }
+            if (comment.quotedText.isNotBlank()) {
+                Text(
+                    text = "\"${comment.quotedText}\"",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2
+                )
+                Spacer(Modifier.height(4.dp))
+            }
+            Text(text = comment.content, style = MaterialTheme.typography.bodyMedium)
+            replies.forEach { rep ->
+                Text(
+                    text = "↳ $rep",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = replyText,
+                    onValueChange = { replyText = it },
+                    placeholder = { Text("Reply...") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(Modifier.width(6.dp))
+                TextButton(
+                    enabled = replyText.isNotBlank(),
+                    onClick = {
+                        onReply(replyText.trim())
+                        replyText = ""
+                    }
+                ) { Text("Send") }
+            }
+            TextButton(onClick = onOpenAllComments, modifier = Modifier.align(Alignment.End)) {
+                Text("View all comments")
+            }
+        }
+    }
 }
