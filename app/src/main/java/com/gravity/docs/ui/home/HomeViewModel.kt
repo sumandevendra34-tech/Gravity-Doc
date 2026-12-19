@@ -22,14 +22,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 enum class DrawerSection(val title: String) {
     RECENT("Recent"),
     STARRED("Starred"),
-    OFFLINE("Offline (All Local)"),
-    TRASH("Trash")
+    OFFLINE("Offline"),
+    TRASH("Bin")
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -60,20 +61,26 @@ class HomeViewModel(
     ) { sec, query, userSettings ->
         Triple(sec, query.trim(), userSettings.sortOrder)
     }.flatMapLatest { (sec, query, sortOrder) ->
-        val baseFlow = if (query.isNotEmpty()) {
-            repository.search(query)
-        } else {
-            when (sec) {
-                DrawerSection.RECENT, DrawerSection.OFFLINE -> repository.observeRecent()
-                DrawerSection.STARRED -> repository.observeStarred()
-                DrawerSection.TRASH -> repository.observeTrash()
-            }
+        val baseFlow = when (sec) {
+            DrawerSection.RECENT, DrawerSection.OFFLINE -> repository.observeRecent()
+            DrawerSection.STARRED -> repository.observeStarred()
+            DrawerSection.TRASH -> repository.observeTrash()
         }
-        combine(baseFlow, MutableStateFlow(sortOrder)) { list, order ->
-            when (order) {
-                SortOrder.LAST_OPENED -> list.sortedByDescending { it.lastOpenedAt }
-                SortOrder.LAST_MODIFIED -> list.sortedByDescending { it.updatedAt }
-                SortOrder.TITLE -> list.sortedBy { it.title.lowercase() }
+        baseFlow.map { list ->
+            val filtered = if (query.isEmpty()) {
+                list
+            } else {
+                val q = query.lowercase()
+                list.filter { doc ->
+                    doc.title.lowercase().contains(q) ||
+                        doc.previewSnippet.lowercase().contains(q) ||
+                        doc.folderName.lowercase().contains(q)
+                }
+            }
+            when (sortOrder) {
+                SortOrder.LAST_OPENED -> filtered.sortedByDescending { it.lastOpenedAt }
+                SortOrder.LAST_MODIFIED -> filtered.sortedByDescending { it.updatedAt }
+                SortOrder.TITLE -> filtered.sortedBy { it.title.lowercase() }
             }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -114,25 +121,6 @@ class HomeViewModel(
         viewModelScope.launch { settingsStore.setAutoSnapshot(enabled) }
     }
 
-    fun createFromCodeOrMarkdown(title: String, rawCode: String, isHtmlDesign: Boolean, onCreated: (String) -> Unit) {
-        viewModelScope.launch {
-            val cleanTitle = title.trim().ifBlank { "Code Document" }
-            val html = if (isHtmlDesign) {
-                val safe = rawCode
-                    .replace(Regex("<script[^>]*>[\\s\\S]*?</script>", RegexOption.IGNORE_CASE), "")
-                    .replace(Regex("\\son[a-z]+\\s*=\\s*(\"[^\"]*\"|'[^']*'|[^\\s>]+)", RegexOption.IGNORE_CASE), "")
-                "<div class=\"gravity-rendered-design\">$safe</div><p><br></p>"
-            } else {
-                rawCode.lines().joinToString("") { line ->
-                    val esc = line.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
-                    if (esc.isBlank()) "<p><br></p>" else "<p>$esc</p>"
-                }
-            }
-            val id = repository.createDocument(title = cleanTitle, initialHtml = html)
-            onCreated(id)
-        }
-    }
-
     fun createNewDocument(fileType: String = "GDOC", onCreated: (String) -> Unit) {
         viewModelScope.launch {
             val defaultTitle = if (fileType == "DOCX") "Untitled Word file" else "Untitled document"
@@ -169,14 +157,14 @@ class HomeViewModel(
     fun makeCopy(docId: String) {
         viewModelScope.launch {
             repository.makeCopy(docId)
-            _statusMessage.value = "Copy created locally"
+            _statusMessage.value = "Copy created"
         }
     }
 
     fun moveToTrash(docId: String) {
         viewModelScope.launch {
             repository.moveToTrash(docId)
-            _statusMessage.value = "Moved to Trash"
+            _statusMessage.value = "Moved to Bin"
         }
     }
 
@@ -197,7 +185,7 @@ class HomeViewModel(
     fun emptyTrash() {
         viewModelScope.launch {
             repository.emptyTrash()
-            _statusMessage.value = "Trash emptied"
+            _statusMessage.value = "Bin emptied"
         }
     }
 
@@ -207,10 +195,10 @@ class HomeViewModel(
                 val (title, html) = ExportManager.readLocalFileAsHtml(context, uri)
                 repository.createDocument(title = title, initialHtml = html)
             }.onSuccess { id ->
-                _statusMessage.value = "File imported into Gravity"
+                _statusMessage.value = "File opened"
                 onImported(id)
             }.onFailure {
-                _statusMessage.value = "Import failed: ${it.localizedMessage}"
+                _statusMessage.value = "Could not open file: ${it.localizedMessage}"
             }
         }
     }
