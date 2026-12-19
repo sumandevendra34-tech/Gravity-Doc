@@ -1,5 +1,6 @@
 package com.gravity.docs.ui.editor
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,10 +22,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FormatColorReset
+import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.ScreenRotation
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
@@ -101,9 +103,20 @@ fun FullScreenPageSetup(
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (subScreen != PageSetupSubScreen.MAIN) {
+                subScreen = PageSetupSubScreen.MAIN
+            } else {
+                saveAndUpdate()
+                onDismiss()
+            }
+        },
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        BackHandler(enabled = subScreen != PageSetupSubScreen.MAIN) {
+            subScreen = PageSetupSubScreen.MAIN
+        }
+
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -132,14 +145,13 @@ fun FullScreenPageSetup(
                     Column(modifier = Modifier.fillMaxSize().padding(padding)) {
                         ListItem(
                             headlineContent = { Text("Pageless") },
-                            supportingContent = { Text("Scroll continuously without page breaks") },
                             trailingContent = {
                                 Switch(checked = pageless, onCheckedChange = { pageless = it; saveAndUpdate() })
                             }
                         )
-                        HorizontalDivider()
                         if (!pageless) {
                             ListItem(
+                                leadingContent = { Icon(Icons.Default.ScreenRotation, null) },
                                 headlineContent = { Text("Orientation") },
                                 supportingContent = { Text(if (orientation == "LANDSCAPE") "Landscape" else "Portrait") },
                                 modifier = Modifier.clickable {
@@ -149,22 +161,23 @@ fun FullScreenPageSetup(
                             )
                             val paperLabel = GoogleDocsPaperSizes.firstOrNull { it.code == paperSize }?.displayLabel ?: paperSize
                             ListItem(
+                                leadingContent = { Icon(Icons.Default.Description, null) },
                                 headlineContent = { Text("Paper size") },
                                 supportingContent = { Text(paperLabel) },
-                                trailingContent = { Icon(Icons.Default.ChevronRight, null) },
                                 modifier = Modifier.clickable { subScreen = PageSetupSubScreen.PAPER_SIZE }
                             )
                         }
                         ListItem(
+                            leadingContent = { Icon(Icons.Default.Palette, null) },
                             headlineContent = { Text("Page colour") },
-                            supportingContent = { Text(pageColor) },
                             trailingContent = {
+                                val parsedColor = runCatching { Color(android.graphics.Color.parseColor(pageColor)) }.getOrDefault(Color.White)
                                 Box(
                                     Modifier
-                                        .size(26.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(android.graphics.Color.parseColor(pageColor)))
-                                        .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                                        .size(width = 44.dp, height = 24.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(parsedColor)
+                                        .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(12.dp))
                                 )
                             },
                             modifier = Modifier.clickable { subScreen = PageSetupSubScreen.PAGE_COLOUR }
@@ -223,7 +236,13 @@ fun GoogleDocsColorGridPicker(
     allowNone: Boolean,
     onSelect: (String) -> Unit
 ) {
-    var selectedHueIdx by remember { mutableIntStateOf(0) }
+    val initialHueIdx = remember(selectedHex) {
+        val found = GoogleDocsHueShades.indexOfFirst { (hue, shades) ->
+            hue.equals(selectedHex, ignoreCase = true) || shades.any { it.equals(selectedHex, ignoreCase = true) }
+        }
+        if (found >= 0) found else 0
+    }
+    var selectedHueIdx by remember(initialHueIdx) { mutableIntStateOf(initialHueIdx) }
     val shades = GoogleDocsHueShades[selectedHueIdx].second
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -239,7 +258,9 @@ fun GoogleDocsColorGridPicker(
                 Icon(Icons.Default.FormatColorReset, null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(12.dp))
                 Text("None", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                if (selectedHex == "transparent") Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
+                if (selectedHex.equals("transparent", ignoreCase = true)) {
+                    Icon(Icons.Default.Check, null, modifier = Modifier.size(18.dp))
+                }
             }
         }
 
