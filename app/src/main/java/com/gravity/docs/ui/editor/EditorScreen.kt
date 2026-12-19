@@ -922,19 +922,11 @@ fun EditorScreen(
     }
 
     if (showDetailsDialog && doc != null) {
-        val fmt = SimpleDateFormat("MMM d, yyyy • h:mm a", Locale.getDefault())
-        AlertDialog(
-            onDismissRequest = { showDetailsDialog = false },
-            title = { Text("Details") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Title: ${doc!!.title}", fontWeight = FontWeight.SemiBold)
-                    Text("Format: ${doc!!.fileType} • Tabs: ${tabs.size}")
-                    Text("Created: ${fmt.format(Date(doc!!.createdAt))}")
-                    Text("Modified: ${fmt.format(Date(doc!!.updatedAt))}")
-                }
-            },
-            confirmButton = { TextButton(onClick = { showDetailsDialog = false }) { Text("Close") } }
+        DocumentDetailsFullScreen(
+            doc = doc!!,
+            tabCount = tabs.size,
+            stats = stats,
+            onDismiss = { showDetailsDialog = false }
         )
     }
 
