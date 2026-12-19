@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.print.PrintAttributes
 import android.print.PrintManager
-import android.util.Base64
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -26,7 +25,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
-import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -94,6 +95,15 @@ class EditorViewModel(
 
     private val _focusedCommentId = MutableStateFlow<String?>(null)
     val focusedCommentId: StateFlow<String?> = _focusedCommentId.asStateFlow()
+
+    private val _tappedLink = MutableStateFlow<TappedLinkState?>(null)
+    val tappedLink: StateFlow<TappedLinkState?> = _tappedLink.asStateFlow()
+
+    fun getImagesDir(): File = repository.getImagesDir()
+
+    fun setTappedLink(link: TappedLinkState?) {
+        _tappedLink.value = link
+    }
 
     private var webViewReady = false
     private var initialTabLoaded = false
@@ -303,10 +313,10 @@ class EditorViewModel(
         }
     }
 
-    // --- Safe Compressed Image Insertion (IO thread, avoids SQLiteBlobTooBigException) ---
+    // --- Disk-Based Compressed Image Insertion (served via WebViewAssetLoader, zero Base64 DB/RAM bloat) ---
     fun insertImageFromUri(context: Context, uri: Uri) {
         viewModelScope.launch {
-            val dataUrl = withContext(Dispatchers.IO) {
+            val imageUrl = withContext(Dispatchers.IO) {
                 runCatching {
                     val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, opts) }
@@ -320,15 +330,17 @@ class EditorViewModel(
                         BitmapFactory.decodeStream(it, null, decodeOpts)
                     } ?: return@runCatching null
                     val scaled = scaleBitmapIfNeeded(bmp, maxDim)
-                    val baos = ByteArrayOutputStream()
-                    scaled.compress(Bitmap.CompressFormat.JPEG, 82, baos)
+                    val outFile = File(repository.getImagesDir(), "img_${UUID.randomUUID()}.jpg")
+                    FileOutputStream(outFile).use { fos ->
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
+                    }
                     if (scaled !== bmp) scaled.recycle()
                     bmp.recycle()
-                    "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                    "https://appassets.androidplatform.net/images/${outFile.name}"
                 }.getOrNull()
             }
-            if (dataUrl != null) {
-                controller.insertImage(dataUrl)
+            if (imageUrl != null) {
+                controller.insertImage(imageUrl)
             } else {
                 _statusMessage.value = "Could not load image"
             }
@@ -337,17 +349,19 @@ class EditorViewModel(
 
     fun insertImageFromBitmap(bitmap: Bitmap) {
         viewModelScope.launch {
-            val dataUrl = withContext(Dispatchers.IO) {
+            val imageUrl = withContext(Dispatchers.IO) {
                 runCatching {
                     val scaled = scaleBitmapIfNeeded(bitmap, 1080)
-                    val baos = ByteArrayOutputStream()
-                    scaled.compress(Bitmap.CompressFormat.JPEG, 82, baos)
+                    val outFile = File(repository.getImagesDir(), "img_${UUID.randomUUID()}.jpg")
+                    FileOutputStream(outFile).use { fos ->
+                        scaled.compress(Bitmap.CompressFormat.JPEG, 82, fos)
+                    }
                     if (scaled !== bitmap) scaled.recycle()
-                    "data:image/jpeg;base64," + Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP)
+                    "https://appassets.androidplatform.net/images/${outFile.name}"
                 }.getOrNull()
             }
-            if (dataUrl != null) {
-                controller.insertImage(dataUrl)
+            if (imageUrl != null) {
+                controller.insertImage(imageUrl)
             }
         }
     }
